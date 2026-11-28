@@ -245,6 +245,7 @@ function init(){
   _T('loadCabinCrew',()=>loadCabinCrew());
   _T('upgradeCrew',()=>upgradeCrew());     // FASE 90: TCP y pilotos (después de crear la tripulación de cabina)
   _T('optimizeSceneResources',()=>optimizeSceneResources()); // FASE 36: comparte materiales/geometrías y fusiona props fijos
+  _T('collectMadrid',()=>_collectMadrid());   // FASE 105: Madrid oculto hasta que llegás
   _T('setupPostProcessing',()=>setupPostProcessing());
   _T('setupEvents',()=>setupEvents());
   _T('setupInteractionUI',()=>setupInteractionUI());
@@ -8630,6 +8631,24 @@ function _clampArrivals(pos,delta){
 }
 function _inArrivals(){ return camera.position.z<ARR.regionZ; }
 
+// ─── FASE 105: MADRID SE DIBUJA SÓLO CUANDO ESTÁS AHÍ ─────────
+// Llegadas es un edificio aparte (z < -100). Mientras recorrés Buenos Aires no se
+// ve, pero igual se dibujaba (~600 llamadas de dibujo más por cuadro, también en
+// las sombras). Se oculta y aparece sola al llegar (fundido, menú o salto de zona).
+// Las personas de la lista npcs quedan afuera: el Modo Calma maneja su visibilidad.
+let _madridObjs=[], _madridOn=true;
+function _collectMadrid(){
+  const bb=new THREE.Box3(), inNpcs=new Set(npcs);
+  _madridObjs=scene.children.filter(o=>{ if(!(o.isMesh||o.isGroup)||inNpcs.has(o)||!o.visible) return false; bb.setFromObject(o); return !bb.isEmpty()&&bb.max.z<ARR.regionZ-0.5; });
+  updateMadridVisibility();
+  return _madridObjs.length;
+}
+function updateMadridVisibility(){
+  const on=camera.position.z<ARR.regionZ+2;
+  if(on===_madridOn) return; _madridOn=on;
+  _madridObjs.forEach(o=>{ if(on) o.visible=o.userData._madV!==false; else { o.userData._madV=o.visible; o.visible=false; } });
+}
+
 // Fundido a negro → Madrid, en la puerta del avión
 function deplaneToArrivals(){
   if(_deplaning) return;
@@ -10636,6 +10655,7 @@ function animate(){
   if(_arrWalkTex) _arrWalkTex.offset.y-=delta*(calmMode?0.22:0.33); // FASE 48: cinta caminadora
   updateBaggageHall(delta,t);   // FASE 49: sala de equipajes
   updateExitHall(delta,t);      // FASE 50: salida y encuentro
+  updateMadridVisibility();     // FASE 105
   _updateWindowFade(delta); _updateCabinDim(delta); if(!isPaused) _updateService(delta); // FASE 47
   updateAmbientChimes(delta);   // avisos sonoros suaves (si el sonido está activo)
   // Tablero de salidas: redibujar cuando cambia algún vuelo o cada 30 s (reloj)
