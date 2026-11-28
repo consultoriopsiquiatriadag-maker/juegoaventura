@@ -8115,7 +8115,7 @@ function startFlight(){
     {cap:['📄','Tarjeta de seguridad','En el bolsillo del asiento de adelante.'],a:T+'TC08-seguridad-tarjeta.mp3'},
     {cap:['📱','Modo avión','Respaldo derecho, mesita cerrada. No se fuma a bordo.'],a:T+'TC09-seguridad-electronicos.mp3'},
     {f:()=>_attendantDemo(false),w:1},
-    {cap:['🛞','Rodaje hacia la pista','El avión avanza despacio por las calles del aeropuerto. Puede frenar, girar y esperar su turno.','n','Normal: frenadas suaves y giros lentos'],w:4},
+    {cap:['🛞','Rodaje hacia la pista','El avión avanza despacio por las calles de rodaje del aeropuerto. Puede frenar, girar y esperar su turno.','n','Normal: frenadas suaves y giros lentos'],w:4},
     {cap:['🎙️','El comandante','Bienvenida, tiempo de vuelo y clima en la ruta.'],a:C+'CM01-antes-del-despegue.mp3'},
     {cap:['🔊','Ruidos normales','Motores fuertes, un golpe al guardar las ruedas, menos potencia al subir: todo normal.','n','Si hay que hacer algo, la tripulación lo dice en voz clara'],a:C+'CM02-ruidos-normales.mp3'},
     {cap:['🛫','En la cabecera de la pista','La tripulación se sienta y las luces bajan, como en todo despegue.'],
@@ -8133,7 +8133,7 @@ function startFlight(){
     // Crucero
     {label:'cruise',cap:['☁️','En crucero','Diez mil metros. El vuelo avanza tranquilo.'],a:C+'CM04-en-crucero.mp3'},
     {cap:['💺','Cinturón apagado','Podés aflojarte. Igual conviene llevarlo puesto sentado.'],f:()=>_beltSign(false,true),w:2.5},
-    {cap:['🥤','Servicio a bordo','Bebidas y algo para comer. Podés llamar con el botón de asistencia.'],f:()=>_startService(),a:T+'TC10-servicio.mp3'},
+    {cap:['🥤','Servicio a bordo','Bebidas y algo para comer. Podés llamar con el botón de asistencia. Tomar algo ayuda a mantenerse hidratado.'],f:()=>_startService(),a:T+'TC10-servicio.mp3'},
     {w:14},
     // Turbulencia leve (se omite en Modo Calma)
     {skipIf:()=>_flightPrefs.level===0,cap:['〰️','Un poco de movimiento','Como pozos en el camino: incómodo, y el avión está preparado para esto.','a','Para vos: cartel encendido → cinturón abrochado y quedate sentado'],f:()=>{ _beltSign(true,true); if(_svc) _svc.phase='back'; },a:C+'CM05-turbulencia.mp3'},
@@ -9896,11 +9896,11 @@ const CARE_MUSCLE=[
   {zona:'Piernas',tensa:'Empujá los pies contra el piso',suelta:'Soltá y sentí el peso de las piernas'}
 ];
 const CARE_THOUGHTS=[
-  {q:'¿Y si me agarra un ataque de pánico y no puedo salir?',a:'Un ataque de pánico es muy incómodo, pero no es peligroso, y siempre termina: sube, llega a un pico y baja. Aunque no puedas bajarte, sí podés hacer cosas: soltar el aire lento, avisar a la tripulación, usar esta pausa.'},
+  {q:'¿Y si me agarra un ataque de pánico y no puedo salir?',a:'Un ataque de pánico es muy incómodo, pero no es peligroso, y siempre termina: sube, llega a un pico y baja. Aunque no puedas bajarte, sí podés hacer cosas: soltar el aire lento, avisar a la tripulación, usar esta pausa. La crisis de pánico muchas veces aparece porque nuestro cerebro interpreta que no puede controlar la situación, que no puede dirigir el avión y a su vez, siente un encierro y lo interpreta como una situación de riesgo de vida, ello es un error de percepción y se le atribuye a nuestro cerebro primitivo, por eso, la exposición paulatina al vuelo, es curativa en muchas de las veces, porque nuestro cerebro necesita aprender que es un medio seguro de transporte.'},   // FASE 110: texto del Dr.
   {q:'¿Y si el avión se cae?',a:'Es un pensamiento que aparece con mucha fuerza cuando hay miedo, pero es un pensamiento, no un pronóstico. Volar en avión comercial es una de las formas más seguras de viajar y cada vuelo tiene muchas capas de control.'},
-  {q:'¿Y si hay turbulencia y no lo soporto?',a:'La turbulencia es incómoda y dura un rato. El avión está preparado para ella; tu parte es el cinturón y respirar. Lo incómodo se puede atravesar aunque no te guste.'},
+  {q:'¿Y si hay turbulencia y no lo soporto?',a:'La turbulencia es incómoda y dura un rato. El avión está preparado para ella; tu parte es el cinturón y respirar. Lo incómodo se puede atravesar aunque no te guste. Las turbulencias estimulan la incertidumbre, y la sensación de que nadie está intentando controlarla, para los pilotos, en cambio, las turbulencias le generan una curiosidad y una actitud de corrección de parámetros, para ellos es entretenido solucionarlas y llevar el avión a destino, ya sea corrigiendo altura o desviando un poco del tramo pre seleccionado.'},   // FASE 110: texto del Dr.
   {q:'¿Y si me descompongo o me mareo?',a:'La tripulación está entrenada para ayudar y hay elementos a bordo. Avisar no es molestar: es para lo que están.'},
-  {q:'¿Y si los demás notan que tengo miedo?',a:'Mucha gente siente miedo al volar: es más común de lo que parece. Lo que te pasa por dentro se ve mucho menos de lo que lo sentís.'}
+  {q:'¿Y si los demás notan que tengo miedo?',a:'Mucha gente siente miedo al volar: es más común de lo que parece. Lo que te pasa por dentro se ve mucho menos de lo que lo sentís. Es muy común tener miedo, puede pasar que alguien experimentado en volar, también lo sienta, pero en los aviones siempre viajan personas muy predispuestas a ayudar y son entusiastas de la aviación y del volar.'}   // FASE 110: texto del Dr.
 ];
 let _care={ open:false, ret:false, step:0, timer:null };
 function openCare(){
