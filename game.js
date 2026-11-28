@@ -4451,16 +4451,28 @@ function buildAeroInfoShop(x,z){
   const nm=mkMat(0x9fd3ff,{emissive:0x2f8fd8,emissiveIntensity:0.9});
   const neon=new THREE.Mesh(mkBox(0.05,0.05,3.8),nm); neon.position.set(bx+s*0.25,0.6,z); scene.add(neon);
   [z-1.6,z+1.6].forEach(tz=>{ box(x+s*1.75,0,tz,0.55,0.45,1.3,0x2f4f6e); box(x+s*1.75,0.45,tz,0.6,0.06,1.35,0xdfe8f0); });
-  // Cartel de la fachada
-  const ct=tex(480,220,(ctx)=>{
-    ctx.fillStyle='#0f2340'; ctx.fillRect(0,0,480,220);
-    const gr=ctx.createLinearGradient(0,170,0,220); gr.addColorStop(0,'#2f8fd8'); gr.addColorStop(1,'#0f2340');
-    ctx.fillStyle=gr; ctx.fillRect(0,168,480,52);
-    ctx.fillStyle='#ffffff'; ctx.textAlign='center'; ctx.font='bold 27px Georgia'; ctx.fillText('🛩️ Centro de Información',240,27,460);
-    ctx.fillStyle='#9fd3ff'; ctx.font='bold 25px Georgia'; ctx.fillText('Aeronáutica y Calma',240,54,460);
-    ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.font='19px Arial'; ctx.fillText('Contenido educativo  ·  Entrada libre',240,196);
+  // FASE 98: cartel luminoso elevado, por encima de la fachada (el anterior quedaba tapado)
+  const fx=x+s*2.35, ty=h+1.55, W=7.2, H=2.1, rot=s>0?Math.PI/2:-Math.PI/2;
+  const ct=_ckTex(1440,420,(c)=>{
+    const g=c.createLinearGradient(0,0,0,420); g.addColorStop(0,'#1b5fa8'); g.addColorStop(1,'#0c2c5a');
+    c.fillStyle=g; c.fillRect(0,0,1440,420);
+    c.strokeStyle='#bfe6ff'; c.lineWidth=14; c.strokeRect(10,10,1420,400);
+    c.textAlign='center'; c.shadowColor='rgba(160,220,255,0.95)'; c.shadowBlur=26;
+    c.fillStyle='#ffffff'; c.font='bold 92px Arial'; c.fillText('✈  CENTRO DE INFORMACIÓN',720,150,1360);
+    c.fillText('AERONÁUTICA',720,262,1360);
+    c.shadowColor='rgba(255,210,120,0.9)'; c.fillStyle='#ffd77a'; c.font='italic bold 64px Georgia';
+    c.fillText('¿Querés saber cómo es un vuelo en avión?',720,365,1360);
   });
-  sign(inX,h-0.15,z,4.0,1.85,0.06,ct,ry,0x000814);
+  const panel=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:ct,toneMapped:false}));
+  panel.position.set(fx+s*0.07,ty,z); panel.rotation.y=rot; scene.add(panel);
+  const back=new THREE.Mesh(mkBox(0.08,H+0.16,W+0.16),mkStd(0x0b1a2c,0.5,0.2)); back.position.set(fx,ty,z); scene.add(back);
+  // Halo de luz alrededor (aditivo, sin luces extra)
+  const halo=new THREE.Mesh(new THREE.PlaneGeometry(W+2.2,H+1.6),new THREE.MeshBasicMaterial({map:_ckTex(256,128,(c)=>{
+      const r=c.createRadialGradient(128,64,10,128,64,128); r.addColorStop(0,'rgba(120,200,255,0.55)'); r.addColorStop(0.6,'rgba(80,170,255,0.18)'); r.addColorStop(1,'rgba(80,170,255,0)');
+      c.fillStyle=r; c.fillRect(0,0,256,128); }),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
+  halo.position.set(fx+s*0.03,ty,z); halo.rotation.y=rot; scene.add(halo);
+  // Soportes al techo del local
+  [z-W/2+0.6,z+W/2-0.6].forEach(sz=>{ const p=new THREE.Mesh(mkBox(0.06,0.7,0.06),mkStd(0x9aa8b8,0.4,0.6)); p.position.set(fx,ty-H/2-0.3,sz); scene.add(p); });
 }
 function _aeroInfoScreenTex(){
   return _ckTex(1000,500,(c)=>{ c.fillStyle='#0f2340'; c.fillRect(0,0,1000,500);
