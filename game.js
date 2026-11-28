@@ -3826,10 +3826,8 @@ function buildCheckIn(){
   // Queue barrier
   // Barandas de la fila: dos tramos laterales (el centro queda abierto para pasar)
   [-1,1].forEach(sd=>{ for(let k=0;k<=3;k++){ const px=x+sd*(3.6+k*2.9); box(px,0,z+5.5,0.12,1.1,0.12,0xcc9933); if(k<3) box(px+sd*1.45,0.55,z+5.5,2.9,0.06,0.06,0xcc9933,false); } });
-  // Baggage belt
-  // Cinta de equipaje en dos tramos (detrás de los mostradores), con paso libre al centro
-  [-1,1].forEach(sd=>{ box(x+sd*8.7,0.45,z-5.5,10.6,0.5,2.4,0x333344); box(x+sd*8.7,0.95,z-5.5,10.4,0.06,2.0,0x555588); });
-  [0xcc3333,0x3355cc,0x33aa44,0xcc9900,0x993399,0x00aacc,0xcc6633].forEach((c,i)=>{ if(i!==3) addSuitcase(x-12+i*4,1.42,z-5.5,c); });
+  // FASE 100: se quitaron las cintas de equipaje con valijas detrás de los mostradores
+  // (parecían canteros sueltos en el hall)
   // Overhead open/closed signs
   for(let i=-2;i<=2;i++){
     if(i===0) continue;                 // el centro es el pasillo (cartel hacia Seguridad abajo)
