@@ -9203,7 +9203,9 @@ function buildExitHall(){
   // Brillo suave en el piso donde te esperan
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.9,1.15,40),new THREE.MeshBasicMaterial({color:0x2bb8ae,transparent:true,opacity:0.55,side:THREE.DoubleSide}));
   ring.rotation.x=-Math.PI/2; ring.position.set(E.meet.x,0.09,E.meet.z+1.1); scene.add(ring);
-  _ex={ greeter, ring, final:false, warnT:0 };
+  _ex={ greeter, ring, final:false, warnT:0, waveT:9, waveCd:0, waveA:0 };
+  // FASE 104: cuando te ve venir, te saluda con la mano (brazo con esqueleto)
+  greeter.userData.glbPose=(G)=>{ if(_ex.waveA>0.01) _glbArms(G,0,_ex.waveA,_ex.waveT); };
   _updateGreeterName();
 }
 
@@ -9217,6 +9219,10 @@ function updateExitHall(delta,t){
   _ex.warnT=Math.max(0,_ex.warnT-delta);
   if(near&&!_hasBag()&&_ex.warnT<=0&&p.z<HALL.z1+2.2){ _ex.warnT=8; showToast('🧳 Primero retirá tu valija en la cinta 2. La salida te espera.'); }
   _ex.ring.material.opacity=0.35+Math.abs(Math.sin(t*2))*(calmMode?0.15:0.35);
+  { const g=_ex.greeter.position, d=Math.hypot(p.x-g.x,p.z-g.z);   // FASE 104: saludo cada tanto mientras te acercás
+    _ex.waveCd-=delta; _ex.waveT+=delta;
+    if(d<14&&d>1.4&&_ex.waveCd<=0&&!(calmMode&&prefersReducedMotion())){ _ex.waveT=0; _ex.waveCd=7.5; }
+    const w=_ex.waveT; _ex.waveA=w<2.8?Math.min(1,w*3)*(w>2.3?Math.max(0,(2.8-w)/0.5):1):0; }
   if(!_ex.aduana&&_hasBag()&&p.z<EXITH.cz0-0.6&&p.z>EXITH.cz1){ _ex.aduana=true; playVoice('salida-aduana'); }
   if(!_ex.final&&_hasBag()&&Math.hypot(p.x-EXITH.meet.x,p.z-(EXITH.meet.z+1.1))<1.8){
     _ex.final=true;
