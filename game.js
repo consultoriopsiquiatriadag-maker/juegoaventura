@@ -9999,7 +9999,7 @@ function _careBack(){
 }
 
 // ─── FASE 78 (F44): CENTRO DE INFORMACIÓN AERONÁUTICA Y CALMA ───
-// Pantalla en la sala de embarque con 8 tarjetas educativas: explicación
+// Pantalla en la sala de embarque con 9 tarjetas educativas (FASE 111: +comer y tomar): explicación
 // sencilla, ilustración animada (quieta con movimiento reducido o Modo Calma)
 // y lectura en voz alta. Todo es material educativo: no hay pronósticos ni
 // datos de vuelos reales. Textos originales del consultorio, para revisión.
@@ -10044,8 +10044,53 @@ const AEROINFO=[
     'Con ansiedad pueden aparecer: corazón rápido, falta de aire, manos que transpiran, tensión, mareo o "nudo" en el estómago.',
     'Son la respuesta de alarma del cuerpo (adrenalina). Son molestas, pero no son peligrosas, y bajan solas con el tiempo.',
     'Ayuda: soltar el aire lento, apoyar los pies en el piso, nombrar lo que ves y escuchar, y recordar que la sensación sube y después baja.',
-    'Si aparece algo distinto a lo habitual o un síntoma que te preocupa, avisale a la tripulación: está para ayudarte.']}
+    'Si aparece algo distinto a lo habitual o un síntoma que te preocupa, avisale a la tripulación: está para ayudarte.']},
+  // FASE 111: novena tarjeta, texto del Dr. Dagnino (audio 38).
+  // Marcas en los puntos: '§' = título de sección, '¶' = subtítulo, '~' = texto suelto sin viñeta, '·' = nota al pie.
+  {id:'comer',ico:'🍽️',title:'Alimentación e hidratación durante el viaje',short:'Comer bien e hidratarse',anim:'food',points:[
+    '~Comer bien, hidratarse y viajar con mayor bienestar.',
+    '~Viajar en avión implica cambios de horarios, rutinas y condiciones ambientales. Una alimentación adecuada puede ayudarte a sentirte más cómodo durante el viaje y a reducir algunas molestias físicas.',
+    '§1. Antes del vuelo',
+    '~Lo recomendable es comer con tranquilidad, preferentemente alimentos que ya conocés y tolerás bien.',
+    '¶¿Qué podés comer?',
+    'Una comida liviana con arroz, pastas, pollo, pescado o verduras cocidas.',
+    'Frutas, yogur o tostadas, según tu tolerancia habitual.',
+    'Porciones moderadas a incluso menores, evitando llegar al aeropuerto con demasiada hambre o excesivamente lleno con pesadez.',
+    '¶¿Qué conviene tomar?',
+    'Agua, distribuida a lo largo del día.',
+    'Infusiones suaves, si las tolerás.',
+    '~Evitá el exceso de café, bebidas energizantes y ALCOHOL, especialmente si sos propenso a la ansiedad, las palpitaciones o las molestias digestivas.',
+    '~No es conveniente realizar ayunos prolongados sin indicación médica.',
+    '§2. Durante el vuelo',
+    '~En la cabina, el aire suele tener poca humedad. Esto puede producir sequedad en la boca, los ojos y las vías respiratorias.',
+    '¶¿Qué podés comer?',
+    'Comidas livianas y porciones moderadas, es preferible comer continuamente pequeñas porciones que mucha cantidad de una sola vez.',
+    'Frutas o pequeños refrigerios.',
+    'Galletitas, tostadas o alimentos sencillos si sentís náuseas.',
+    'Los alimentos habituales que mejor tolere tu organismo.',
+    '~Si tenés tendencia a la distensión abdominal, moderá las comidas muy abundantes, grasas o los alimentos que habitualmente te producen gases. POR ELLO, ¡EVITAR GASIFICADOS!',
+    '¶¿Qué conviene tomar?',
+    'Agua de manera regular, según la sed y tus necesidades.',
+    'Evitá consumir alcohol para intentar dormir o controlar el miedo.',
+    'Moderá las bebidas con mucha cafeína si aumentan tu nerviosismo.',
+    '§3. Después del vuelo',
+    '~Al llegar, el organismo necesita adaptarse nuevamente a la actividad, la alimentación y, en algunos casos, a un nuevo horario.',
+    '¶¿Qué podés comer?',
+    'Una comida equilibrada con proteínas, verduras y cereales.',
+    'Frutas frescas.',
+    'Alimentos habituales, respetando tu apetito.',
+    '¶¿Qué conviene tomar?',
+    'Agua para mantener una hidratación adecuada.',
+    'Evitá compensar el cansancio con cantidades excesivas de café o bebidas energizantes.',
+    '~En viajes largos, intentá retomar progresivamente los horarios locales de alimentación y descanso.',
+    '§Un consejo de AeroCalma',
+    '~No necesitás controlar cada detalle del viaje para sentirte mejor.',
+    '~Comer sin apuro, beber agua y escuchar las necesidades de tu cuerpo son pequeñas conductas de autocuidado que pueden acompañarte desde que salís de casa hasta que llegás a destino.',
+    '·AeroCalma — Consultorio de Psiquiatría Dagnino.',
+    '·Información general orientativa. Las personas con diabetes, enfermedades renales o cardíacas, restricciones de líquidos, alergias alimentarias u otras condiciones médicas deben seguir sus indicaciones particulares.']}
 ];
+// FASE 111: puntos con marca de formato (ver tarjeta 'comer'); los demás son viñetas comunes
+function _aiPointText(p){ return /^[§¶~·]/.test(p)?p.slice(1):p; }
 let _ai={ idx:-1, raf:0, t0:0 };
 function _aiDraw(kind,ctx,W,H,t){
   ctx.clearRect(0,0,W,H);
@@ -10102,6 +10147,17 @@ function _aiDraw(kind,ctx,W,H,t){
     const br=0.5+0.5*Math.sin(t*0.9); ctx.fillStyle='rgba(47,143,216,0.18)'; ctx.beginPath(); ctx.arc(W*0.77,H*0.45,30+br*34,0,Math.PI*2); ctx.fill();
     ctx.fillStyle=navy; ctx.font='bold 15px Arial'; ctx.textAlign='center'; ctx.fillText(br>0.5?'Inhalá…':'Soltá lento…',W*0.77,H*0.47);
     ctx.fillText('La sensación sube… y baja',W*0.28,H*0.78); ctx.textAlign='left';
+  } else if(kind==='food'){   // FASE 111: vaso de agua que se toma de a sorbos + recordatorios
+    const gx=W*0.2, gy=H*0.2, gw=W*0.16, gh=H*0.56, lvl=0.35+0.25*(0.5+0.5*Math.sin(t*0.7));
+    ctx.fillStyle='rgba(47,143,216,0.35)'; ctx.beginPath(); const wy=gy+gh*(1-lvl);
+    ctx.moveTo(gx+gw*0.06,wy); for(let x=0;x<=gw*0.88;x+=4) ctx.lineTo(gx+gw*0.06+x,wy+Math.sin(x*0.15+t*2.5)*2.5);
+    ctx.lineTo(gx+gw*0.9,gy+gh); ctx.lineTo(gx+gw*0.1,gy+gh); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle=navy; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(gx+gw*0.1,gy+gh); ctx.lineTo(gx+gw*0.9,gy+gh); ctx.lineTo(gx+gw,gy); ctx.stroke();
+    ctx.fillStyle=navy; ctx.font='bold 16px Arial'; ctx.textAlign='center'; ctx.fillText('Agua, de manera regular',gx+gw/2,gy+gh+26);
+    const L=[['🥗','Comidas livianas'],['☕','Moderar la cafeína'],['🍷','Evitar el alcohol'],['🥤','Evitar gasificados']];
+    ctx.textAlign='left';
+    L.forEach((it,i)=>{ const y=H*0.2+i*H*0.18, on=((t*0.5)%L.length)>=i; ctx.globalAlpha=on?1:0.45;
+      ctx.font='28px Arial'; ctx.fillText(it[0],W*0.5,y+18); ctx.fillStyle=navy; ctx.font='bold 16px Arial'; ctx.fillText(it[1],W*0.5+44,y+12); ctx.globalAlpha=1; });
   }
   ctx.fillStyle='rgba(22,50,74,0.55)'; ctx.font='11px Arial'; ctx.textAlign='right'; ctx.fillText('Ilustración educativa',W-8,14); ctx.textAlign='left';
 }
@@ -10135,7 +10191,8 @@ function _aiShowCard(i){
   document.getElementById('aeroinfo-list').classList.add('hidden');
   document.getElementById('aeroinfo-detail').classList.remove('hidden');
   document.getElementById('aeroinfo-dt').textContent=it.ico+' '+it.title;
-  const ul=document.getElementById('aeroinfo-points'); ul.innerHTML=''; it.points.forEach(p=>{ const li=document.createElement('li'); li.textContent=p; ul.appendChild(li); });
+  const ul=document.getElementById('aeroinfo-points'); ul.innerHTML=''; it.points.forEach(p=>{ const li=document.createElement('li'); li.textContent=_aiPointText(p);
+    const k={'§':'ai-sec','¶':'ai-sub','~':'ai-txt','·':'ai-foot'}[p[0]]; if(k) li.className=k; ul.appendChild(li); });   // FASE 111
   document.getElementById('btn-ai-prev').disabled=i===0; document.getElementById('btn-ai-next').disabled=i===AEROINFO.length-1;
   cancelAnimationFrame(_ai.raf); _aiLoop();
   logInteraction('aeroinfo',it.id);
@@ -10144,8 +10201,8 @@ function _aiShowCard(i){
 }
 // FASE 95: tu voz grabada (audios/voz/30–37-info-*.mp3); si todavía falta, voz genérica
 const AEROINFO_VOZ={vuela:'30-info-como-vuela',turb:'31-info-turbulencia',sonidos:'32-info-sonidos',despegue:'33-info-despegue',
-  aterrizaje:'34-info-aterrizaje',goaround:'35-info-go-around',seguridad:'36-info-seguridad',cuerpo:'37-info-sensaciones'};
-function _aiSpeak(){ const it=AEROINFO[_ai.idx]; if(!it) return; const txt=it.title+'. '+it.points.join(' ');
+  aterrizaje:'34-info-aterrizaje',goaround:'35-info-go-around',seguridad:'36-info-seguridad',cuerpo:'37-info-sensaciones',comer:'38-info-comer-tomar'};   // FASE 111: 38 pendiente de grabar (mientras, voz genérica)
+function _aiSpeak(){ const it=AEROINFO[_ai.idx]; if(!it) return; const txt=it.title+'. '+it.points.map(p=>{ const s=_aiPointText(p); return /[.!?:]$/.test(s)?s:s+'.'; }).join(' ');
   const v=AEROINFO_VOZ[it.id]; if(v) _playSrc(VOICE_DIR+v+'.mp3',txt); else _speakTTS(txt); }
 function closeAeroInfo(){ cancelAnimationFrame(_ai.raf); _ai.idx=-1; stopSpeech(); closeUiModal('aeroinfo-modal'); }
 function buildAeroInfoCenter(){
@@ -10702,7 +10759,7 @@ function runChecks(){
   // FASE 82: paneles, puntos de interacción y datos nuevos
   ['profile-modal','aeroinfo-modal','care-modal','flight-setup','link-modal','btn-hud-cam','btn-care','btn-profile','btn-flight-motion','btn-flight-engine'].forEach(function(id){ results.push({name:'dom:'+id, ok:!!document.getElementById(id), detail:document.getElementById(id)?'ok':'FALTA'}); });
   ['aeroinfo','aerolineas','seat-14c','kiosk','tepaso','saludmental'].forEach(function(id){ var ok=typeof interactables!=='undefined'&&interactables.some(function(i){return i.id===id;}); results.push({name:'spot:'+id, ok:ok, detail:ok?'ok':'FALTA'}); });
-  results.push({name:'AEROINFO (8)', ok:typeof AEROINFO!=='undefined'&&AEROINFO.length===8, detail:typeof AEROINFO!=='undefined'?AEROINFO.length+' tarjetas':'NONE'});
+  results.push({name:'AEROINFO (9)', ok:typeof AEROINFO!=='undefined'&&AEROINFO.length===9, detail:typeof AEROINFO!=='undefined'?AEROINFO.length+' tarjetas':'NONE'});
   results.push({name:'GROUNDING_STEPS', ok:typeof GROUNDING_STEPS!=='undefined'&&GROUNDING_STEPS.length>0, detail:typeof GROUNDING_STEPS!=='undefined'?GROUNDING_STEPS.length+' pasos':'NONE'});
   results.push({name:'Avatar', ok:!!playerMesh||!isGameActive, detail:playerMesh?playerMesh.name:'(se crea al empezar)'});
   var allOk=results.every(function(r){return r.ok;});
