@@ -7098,17 +7098,19 @@ function setupEvents(){
   });
   controls.addEventListener('lock',()=>{
     document.getElementById('click-to-play').classList.add('hidden');
-    // Si se pidió ir directo a una zona (goToZone), posicionar ahora que el lock está activo
-    if(startAtZone>=0){
-      const z=ZONE_DATA[startAtZone];
-      camera.position.set(z.position.x,PLAYER_HEIGHT,z.position.z+z.radius+1.5);
-      startAtZone=-1;
-    }
+    _applyStartAtZone();
   });
   controls.addEventListener('unlock',()=>{ releaseMovementKeys(); if(uiModalOpen) return; if(!isMobile&&isGameActive&&!isPaused){ isPaused=true; document.getElementById('pause-menu').classList.remove('hidden'); } });
   if(isMobile) setupMobileControls();
 }
 
+// Si se pidió ir directo a una zona (goToZone), posicionar al jugador ahí
+function _applyStartAtZone(){
+  if(startAtZone<0) return;
+  const z=ZONE_DATA[startAtZone];
+  camera.position.set(z.position.x,PLAYER_HEIGHT,z.position.z+z.radius+1.5);
+  startAtZone=-1;
+}
 function onKeyDown(e){
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return; // escribiendo una reseña
   // ESC con juego pausado → reanudar (el pointer lock ya se liberó; este ESC es el segundo)
@@ -7309,10 +7311,12 @@ function startGame(){
     showToast('✈ Avanzá hacia el check-in. Usá 💡 Consejos, 🌬️ Respirar y 🔊 Escuchar.');
   } else {
     camera.rotation.set(0,0,0);
-    document.getElementById('click-to-play').classList.remove('hidden');
+    // FASE 113: sin el cartel "Hacé click para comenzar". Se intenta tomar el mouse con el mismo
+    // click de "Comenzar"; si el navegador no lo permite, el primer click en la escena lo toma.
     document.getElementById('controls-hint').classList.remove('hidden');
-    // Auto-focus en el botón principal para que Enter/Espacio funcionen sin mouse
-    setTimeout(()=>{ const b=document.getElementById('btn-ctp-activate'); if(b) b.focus(); },80);
+    _applyStartAtZone();
+    try{ controls.lock(); }catch(e){}
+    setTimeout(()=>{ if(isGameActive&&!isPaused&&!controls.isLocked&&!uiModalOpen) showToast('🖱 Hacé click en la escena para mirar alrededor con el mouse.'); },700);
   }
   resetProgressUI();
   const ei=ZONE_DATA.findIndex(z=>z.id==='entrance');
@@ -10632,7 +10636,7 @@ function animate(){
 
   // Suavizado de movimiento: sin sacudidas, transiciones graduales
   // Modo calma activa menor velocidad y FOV reducido
-  if(isGameActive && !isPaused && !uiModalOpen && (isMobile || controls.isLocked)){
+  if(isGameActive && !isPaused && !uiModalOpen){   // FASE 113: en compu se camina con el teclado aunque el mouse todavía no esté tomado
     const _px=camera.position.x, _pz=camera.position.z;   // FASE 70: para frenar en el ventanal
     if(_bump.cool>0) _bump.cool-=delta;
     if(_bump.freeze>0){ _bump.freeze-=delta; velocity.set(0,0,0); releaseMovementKeys(); joystick.nx=joystick.ny=0; }   // FASE 93: te detenés un momento
