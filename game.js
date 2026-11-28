@@ -10015,6 +10015,7 @@ function _aiShowCard(i){
   cancelAnimationFrame(_ai.raf); _aiLoop();
   logInteraction('aeroinfo',it.id);
   const box=document.querySelector('#aeroinfo-modal .interact-box'); if(box) box.scrollTop=0;
+  if(audioEnabled) _aiSpeak();   // FASE 97: al elegir la tarjeta suena directo la voz (si el sonido está activado)
 }
 // FASE 95: tu voz grabada (audios/voz/30–37-info-*.mp3); si todavía falta, voz genérica
 const AEROINFO_VOZ={vuela:'30-info-como-vuela',turb:'31-info-turbulencia',sonidos:'32-info-sonidos',despegue:'33-info-despegue',
