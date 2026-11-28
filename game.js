@@ -3506,6 +3506,7 @@ function buildTransitGuide(){
     const from=zs[i].position.z-TRANSIT.ringClearance;
     const to=zs[i+1].position.z+TRANSIT.ringClearance;
     if(from-to<3) continue;                       // tramo demasiado corto
+    if(zs[i].id==='security') continue;           // FASE 108: al salir de seguridad confundían (parecían otra fila)
     const n=Math.max(2,Math.round((from-to)/TRANSIT.postSpacing)+1);
     const step=(from-to)/(n-1);
     [-1,1].forEach(side=>{
@@ -3750,7 +3751,7 @@ function buildHallAmbience(){
   // FASE 102: se quitaron 6 valijas sueltas mal llamadas (posición NaN: invisibles pero dibujadas)
 
   // Vending machines near lounge
-  addVending(13,-6);   // FASE 61: la de (-13,-6) tapaba el consultorio
+  // FASE 108: se quitó la expendedora (13,-6) que quedaba detrás del mostrador de información
 
   // Information monitors on side walls near check-in
   [[-17,20],[17,20],[-17,10],[17,10]].forEach(([wx,wz])=>{ addMonitor(wx,wz); });
@@ -5217,7 +5218,7 @@ function buildCorridorEdgeMarkers(){
 // en bancos, postes y ventanas (Fase 2).
 function buildServicePosts(){
   buildServiceDesk(-9, 33, Math.PI/2,  {label:'CHECK-IN ADICIONAL', sub:'Aerolíneas asociadas · Partner counters', col:0x8b5cf6, icon:'🧳'});
-  buildServiceDesk( 9, -5, -Math.PI/2, {label:'INFORMACIÓN Y ORIENTACIÓN', sub:'Mapas · Horarios · Ayuda general', col:0x5ba4d4, icon:'ℹ'});
+  // FASE 108: se quitó el mostrador «Información y Orientación» (9,-5) a la salida de seguridad: confundía
   buildServiceDesk(-9,-33, Math.PI/2,  {label:'ASISTENCIA Y ACCESO', sub:'Movilidad reducida · Apoyo al pasajero', col:0x52b788, icon:'🤝'});
 }
 
