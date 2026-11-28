@@ -5344,6 +5344,29 @@ function buildGroundVehicle(x,y,z,rot,color){
   scene.add(g);
 }
 
+// ─── FASE 103: LIBREA EN EL AVIÓN DE LLEGADA (modelo simple) ─────────
+// buildDetailedPlane: fuselaje a lo largo de x local (nariz en +x), radio 2.2.
+// Franja + nombre + matrícula en los dos costados y una deriva propia con el emblema.
+function _acSmallLivery(g){
+  const L=AC_LIVERY, len=30, hM=1.7, W=3072, H=Math.round(W*hM/len*1.2), kx=W/len, ky=H/hM;
+  const Y=y=>H-(y+0.15)*ky;                    // y local de -0.15 a 1.55
+  const mk=sd=>{ const X=x=>(sd>0?x+15:15-x)*kx;  // en cada lado, la cola queda donde corresponde
+   return _ckTex(W,H,(c)=>{ c.clearRect(0,0,W,H);
+    c.fillStyle=L.navy; c.fillRect(0,Y(0.3),W,H-Y(0.3)); c.fillStyle=L.teal; c.fillRect(0,Y(0.48),W,Y(0.36)-Y(0.48));
+    const t=(s,x,yb,hm)=>{ c.save(); c.translate(X(x),Y(yb)); c.scale(1,ky/kx); c.fillStyle=L.navy; c.textAlign='center'; c.font='bold '+Math.round(hm*kx)+'px Arial'; c.fillText(s,0,0); c.restore(); };
+    t(L.name,1.5,0.72,0.62); t(L.reg,-11.5,0.72,0.42); }); };
+  // Un plano por costado, mirando hacia afuera: el texto se lee bien de los dos lados
+  [1,-1].forEach(sd=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(len,hM),new THREE.MeshStandardMaterial({map:mk(sd),alphaTest:0.4,roughness:0.45,metalness:0.1}));
+    m.position.set(0,0.7,sd*2.24); m.rotation.y=sd>0?0:Math.PI; g.add(m); });
+  // Deriva: reemplaza el poste fino por una aleta azul con el emblema
+  g.children.forEach(c=>{ const p=c.geometry&&c.geometry.parameters; if(p&&p.width===0.5&&p.height===6) c.visible=false; });
+  const sh=new THREE.Shape(); sh.moveTo(-15.2,1.9); sh.lineTo(-10.6,1.9); sh.lineTo(-13.4,7.4); sh.lineTo(-15.6,7.4); sh.closePath();
+  const fg=new THREE.ExtrudeGeometry(sh,{depth:0.3,bevelEnabled:false}); fg.translate(0,0,-0.15);
+  g.add(new THREE.Mesh(fg,mkStd(0x16324a,0.5,0.1)));
+  const em=new THREE.MeshStandardMaterial({map:_acEmblemTex(),alphaTest:0.4,roughness:0.45,metalness:0.1,side:THREE.DoubleSide});
+  [1,-1].forEach(sd=>{ const e=new THREE.Mesh(new THREE.PlaneGeometry(2.3,2.3),em); e.position.set(-13.6,4.8,sd*0.17); e.scale.x=-1; g.add(e); });   // el avioncito apunta a la nariz
+}
+
 function buildDetailedPlane(x,y,z,ry){
   const g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=ry;
   const fm=mkMat(0xf0f0f0); const bm=mkMat(0x2255aa);
@@ -8484,6 +8507,7 @@ function buildArrivals(){
   const myPlane=buildDetailedPlane(-4,0.9,-140,-Math.PI/2);
   // Alas más cortas: la del lado de la terminal no debe atravesar el pasillo
   myPlane.children.forEach(c=>{ if(c.geometry&&c.geometry.parameters&&c.geometry.parameters.depth===22){ c.scale.z=0.55; c.position.z=Math.sign(c.position.z)*7.5; } });
+  _acSmallLivery(myPlane);   // FASE 103: el avión en el que llegaste lleva la librea de AeroCalma
   [[-4,-131],[-6.2,-141],[-1.8,-141]].forEach(([gx,gz])=>{ cyl(gx,-4.2,gz,0.12,0.12,3.6,8,0x9aa3ab); cyl(gx,-4.2,gz,0.45,0.45,0.35,12,0x222222); });
   // Puerta abierta del avión: marco oscuro y un vistazo cálido a la cabina
   _arrBox(-1.95,-1.8,-0.05,2.05,jz-0.55,jz+0.55,darkM);
