@@ -12,14 +12,14 @@ const ZONE_DATA = [
 ];
 
 const FLIGHTS = [
-  { code:'IB3421', dest:'Madrid',    time:'08:15', gate:'A12', status:'EMBARCANDO', statusColor:'#4ecdc4' },
-  { code:'VY1892', dest:'Barcelona', time:'08:40', gate:'B07', status:'A TIEMPO',   statusColor:'#52b788' },
-  { code:'FR5577', dest:'Roma',      time:'09:05', gate:'C03', status:'A TIEMPO',   statusColor:'#52b788' },
-  { code:'LH2234', dest:'Frankfurt', time:'09:20', gate:'A06', status:'RETRASADO',  statusColor:'#f59e0b' },
-  { code:'BA0456', dest:'Londres',   time:'09:50', gate:'D15', status:'A TIEMPO',   statusColor:'#52b788' },
-  { code:'AF1122', dest:'París',     time:'10:10', gate:'B11', status:'A TIEMPO',   statusColor:'#52b788' },
-  { code:'IB7788', dest:'N. York',   time:'10:30', gate:'A02', status:'ABORDANDO',  statusColor:'#4a9eff' },
-  { code:'U24433', dest:'Berlín',    time:'11:00', gate:'C08', status:'A TIEMPO',   statusColor:'#52b788' },
+  { code:'ACL3421', dest:'Madrid',    time:'08:15', gate:'A12', status:'EMBARCANDO', statusColor:'#4ecdc4' },
+  { code:'BRS1892', dest:'Barcelona', time:'08:40', gate:'B07', status:'A TIEMPO',   statusColor:'#52b788' },
+  { code:'NUB5577', dest:'Roma',      time:'09:05', gate:'C03', status:'A TIEMPO',   statusColor:'#52b788' },
+  { code:'NUB2234', dest:'Frankfurt', time:'09:20', gate:'A06', status:'RETRASADO',  statusColor:'#f59e0b' },
+  { code:'ALB0456', dest:'Londres',   time:'09:50', gate:'D15', status:'A TIEMPO',   statusColor:'#52b788' },
+  { code:'BRS1122', dest:'París',     time:'10:10', gate:'B11', status:'A TIEMPO',   statusColor:'#52b788' },
+  { code:'HZT7788', dest:'N. York',   time:'10:30', gate:'A02', status:'ABORDANDO',  statusColor:'#4a9eff' },
+  { code:'GVT4433', dest:'Berlín',    time:'11:00', gate:'C08', status:'A TIEMPO',   statusColor:'#52b788' },
 ];
 
 const GROUNDING_STEPS=[

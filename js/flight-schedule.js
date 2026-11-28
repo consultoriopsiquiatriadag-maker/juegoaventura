@@ -32,30 +32,32 @@ const C = {
   landed:  '#8bd17c',
 };
 
+// FASE 101: aerolíneas ficticias (sin marcas reales): ACL Aero Calma, BRS Brisa, HZT Horizonte,
+// NUB Nubes del Sur, ALB Albatros, PMP Pampa Air, GVT Gaviota.
 // Puertas coherentes con la señalética del hall (A1–A12, B1–B15)
 const DEP_POOL = [
-  { code:'AR 1302', dest:'MADRID',     gate:'A12' },
-  { code:'LA 4480', dest:'MIAMI',      gate:'B07' },
-  { code:'IB 6841', dest:'BARCELONA',  gate:'A06' },
-  { code:'AF 1122', dest:'PARIS',      gate:'B02' },
-  { code:'LH 2234', dest:'FRANKFURT',  gate:'A04' },
-  { code:'BA 0456', dest:'LONDRES',    gate:'B11' },
-  { code:'AA 0910', dest:'NUEVA YORK', gate:'A09' },
-  { code:'UX 0042', dest:'MONTEVIDEO', gate:'B15' },
-  { code:'LA 8064', dest:'SANTIAGO',   gate:'A03' },
-  { code:'AV 0010', dest:'BOGOTA',     gate:'B05' },
-  { code:'CM 0471', dest:'PANAMA',     gate:'A10' },
-  { code:'AZ 0681', dest:'ROMA',       gate:'B09' },
+  { code:'ACL 1302', dest:'MADRID',     gate:'A12' },
+  { code:'HZT 4480', dest:'MIAMI',      gate:'B07' },
+  { code:'ACL 6841', dest:'BARCELONA',  gate:'A06' },
+  { code:'BRS 1122', dest:'PARIS',      gate:'B02' },
+  { code:'NUB 2234', dest:'FRANKFURT',  gate:'A04' },
+  { code:'ALB 0456', dest:'LONDRES',    gate:'B11' },
+  { code:'HZT 0910', dest:'NUEVA YORK', gate:'A09' },
+  { code:'GVT 0042', dest:'MONTEVIDEO', gate:'B15' },
+  { code:'PMP 8064', dest:'SANTIAGO',   gate:'A03' },
+  { code:'BRS 0010', dest:'BOGOTA',     gate:'B05' },
+  { code:'GVT 0471', dest:'PANAMA',     gate:'A10' },
+  { code:'NUB 0681', dest:'ROMA',       gate:'B09' },
 ];
 const ARR_POOL = [
-  { code:'AR 1131', from:'BUENOS AIRES', belt:'3' },
-  { code:'LA 8065', from:'SANTIAGO',     belt:'1' },
-  { code:'UX 0043', from:'MONTEVIDEO',   belt:'2' },
-  { code:'AR 1555', from:'CORDOBA',      belt:'4' },
-  { code:'AV 0011', from:'BOGOTA',       belt:'3' },
-  { code:'CM 0472', from:'PANAMA',       belt:'1' },
-  { code:'LA 2410', from:'LIMA',         belt:'2' },
-  { code:'G3 7460', from:'SAO PAULO',    belt:'4' },
+  { code:'ACL 1131', from:'BUENOS AIRES', belt:'3' },
+  { code:'PMP 8065', from:'SANTIAGO',     belt:'1' },
+  { code:'GVT 0043', from:'MONTEVIDEO',   belt:'2' },
+  { code:'ACL 1555', from:'CORDOBA',      belt:'4' },
+  { code:'BRS 0011', from:'BOGOTA',       belt:'3' },
+  { code:'GVT 0472', from:'PANAMA',       belt:'1' },
+  { code:'HZT 2410', from:'LIMA',         belt:'2' },
+  { code:'NUB 7460', from:'SAO PAULO',    belt:'4' },
 ];
 
 const MIN = 60 * 1000;

@@ -704,7 +704,7 @@ function buildBoarding(){
   const agent=buildCharacter({skin:SKINS[1],hair:HAIRS[2],top:0x8a1c1c,pants:0x1a2240,shoes:0x111111,role:'agent',tieCol:0xffd166});
   agent.position.set(-4.2,0,Z+0.55); agent.userData.isNPC=true; agent.userData.isStaff=true; agent.userData.role='agent';
   agent.userData.idlePhase=0.7; agent.userData.baseRotY=0; npcs.push(agent); scene.add(agent);
-  const gt=tex(512,256,(ctx)=>{ ctx.fillStyle='#0a1628'; ctx.fillRect(0,0,512,256); ctx.fillStyle='#4a9eff'; ctx.font='bold 34px Arial'; ctx.textAlign='center'; ctx.fillText('A7 · IB 3421 · MADRID',256,52); ctx.strokeStyle='#4a9eff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(40,70); ctx.lineTo(472,70); ctx.stroke(); ctx.fillStyle='#fff'; ctx.font='24px Arial'; ctx.fillText('Salida 08:15  ·  Embarque 07:45',256,118); ctx.fillStyle='#4ecdc4'; ctx.font='bold 38px Arial'; ctx.fillText('✓ EMBARQUE EN CURSO',256,190); ctx.fillStyle='#9fb3c8'; ctx.font='22px Arial'; ctx.fillText('Escaneá tu tarjeta en el tótem',256,232); });
+  const gt=tex(512,256,(ctx)=>{ ctx.fillStyle='#0a1628'; ctx.fillRect(0,0,512,256); ctx.fillStyle='#4a9eff'; ctx.font='bold 34px Arial'; ctx.textAlign='center'; ctx.fillText('A7 · ACL 3421 · MADRID',256,52); ctx.strokeStyle='#4a9eff'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(40,70); ctx.lineTo(472,70); ctx.stroke(); ctx.fillStyle='#fff'; ctx.font='24px Arial'; ctx.fillText('Salida 08:15  ·  Embarque 07:45',256,118); ctx.fillStyle='#4ecdc4'; ctx.font='bold 38px Arial'; ctx.fillText('✓ EMBARQUE EN CURSO',256,190); ctx.fillStyle='#9fb3c8'; ctx.font='22px Arial'; ctx.fillText('Escaneá tu tarjeta en el tótem',256,232); });
   sign(-4.4,4.0,Z+0.15,3.8,1.9,0.1,gt,0,0x001122);
   // FASE 57: la sala de equipajes está "del otro lado" del vuelo: lo decimos acá
   const lt=tex(768,160,(ctx)=>{ ctx.fillStyle='#f2c230'; ctx.fillRect(0,0,768,160); ctx.fillStyle='#14202c'; ctx.textAlign='center';
@@ -1723,7 +1723,7 @@ function _setCheckinLamp(state){
   else { m.emissive.setHex(0x5ba4d4); m.emissiveIntensity=0.9; }
 }
 // El viaje del recorrido: el mismo vuelo en el check-in, en el gate A7 y a bordo
-const TRIP_FLIGHT={code:'IB 3421',dest:'MADRID',time:'08:15',gate:'A7'};
+const TRIP_FLIGHT={code:'ACL 3421',dest:'MADRID',time:'08:15',gate:'A7'};
 function _pickFlight(){ return TRIP_FLIGHT; }
 function openCheckinModal(){
   const f=_pickFlight();
@@ -3841,9 +3841,13 @@ function buildCheckIn(){
     ctx.font='bold 44px Arial'; ctx.textAlign='center'; ctx.fillText('↑  Control de Seguridad',256,72); ctx.fillStyle='#ffffff'; ctx.font='30px Arial'; ctx.fillText('Security · Por el pasillo central',256,122); });
   sign(x,4.6,z+1.5,4.4,1.4,0.08,secT,0,0x111111);
   [-1.9,1.9].forEach(dx=>box(x+dx,5.3,z+1.5,0.04,4,0.04,0x888888,false,false));
-  // Big IBERIA/airline logo area (left wall)
-  const at=tex(512,256,(ctx)=>{ ctx.fillStyle='#c8102e'; ctx.fillRect(0,0,512,256); ctx.fillStyle='#fff'; ctx.font='bold 80px Arial'; ctx.textAlign='center'; ctx.fillText('IBERIA',256,140); ctx.font='28px Arial'; ctx.fillText('Aerolíneas Españolas',256,200); });
-  sign(-17.5,7,z,0.12,3,5,at,Math.PI/2,0x440011);
+  // FASE 101: cartel de la aerolínea propia (antes una marca real) en la pared izquierda
+  const at=_ckTex(1024,512,(ctx)=>{ const g=ctx.createLinearGradient(0,0,0,512); g.addColorStop(0,'#1b4a78'); g.addColorStop(1,'#16324a'); ctx.fillStyle=g; ctx.fillRect(0,0,1024,512);
+    ctx.fillStyle='#4ecdc4'; ctx.fillRect(0,440,1024,14);
+    ctx.drawImage(_acEmblemTex().image,392,34,240,240);
+    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='bold 86px Arial'; ctx.fillText('AERO CALMA',512,360,960);
+    ctx.fillStyle='#bfe6ff'; ctx.font='bold 44px Arial'; ctx.fillText('A I R L I N E S',512,420,960); });
+  sign(-14.4,7,z,0.12,3,5,at,Math.PI/2,0x001022);   // cartel bandera: sale de la pared (x=-17) hacia el hall
 }
 
 // ─── SECURITY ────────────────────────────────────
@@ -8799,7 +8803,7 @@ function _drawBeltScreen(c,state){
   ctx.fillStyle='#0d1a26'; ctx.fillRect(0,0,W,H);
   ctx.fillStyle='#f2c230'; ctx.font='bold 92px Arial'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(String(c.num),26,H/2);
   ctx.fillStyle='#ffffff'; ctx.font='bold 38px Arial';
-  if(c.num===1){ ctx.fillText('AF 1022 · LONDRES',120,64); ctx.fillStyle='#9fb3c4'; ctx.font='30px Arial'; ctx.fillText('Finalizado · Completed',120,128); }
+  if(c.num===1){ ctx.fillText('BRS 1022 · LONDRES',120,64); ctx.fillStyle='#9fb3c4'; ctx.font='30px Arial'; ctx.fillText('Finalizado · Completed',120,128); }
   else {
     ctx.fillText('3421 · BUENOS AIRES',120,64);
     const txt={wait:['Equipaje en breve','#9fb3c4'],run:['● En cinta · On belt','#5fe08a'],done:['Tu valija: retirada ✓','#5fe08a']}[state]||['','#fff'];
