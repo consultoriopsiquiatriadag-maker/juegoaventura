@@ -418,8 +418,21 @@ button { font-family: var(--ff-body); cursor: pointer; border: none; outline: no
 #bottom-bar {
   position: absolute; bottom: 24px; left: 50%;
   transform: translateX(-50%);
-  display: flex; gap: 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
+/* FASE 114: acordeón de ayudas */
+#tools-row { display: flex; gap: 12px; transition: opacity .25s, transform .25s; }
+#bottom-bar:not(.open) #tools-row { opacity: 0; transform: translateY(10px); pointer-events: none; visibility: hidden; position: absolute; bottom: 100%; }
+#btn-tools-toggle {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 16px; border-radius: 50px;
+  background: rgba(0,0,0,0.45); backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: background .2s;
+}
+#btn-tools-toggle:hover { background: rgba(0,0,0,0.6); }
+#btn-tools-toggle .tools-chev { display: inline-block; transition: transform .25s; }
+#bottom-bar.open #btn-tools-toggle .tools-chev { transform: rotate(180deg); }
 
 .hud-action-btn {
   display: flex; align-items: center; gap: 8px;
@@ -1372,7 +1385,9 @@ body.calm-mode .plane-loader {
   .step { font-size: 1rem; }
 
   /* Zone badge: evitar superposición con joystick */
-  #zone-badge { top: auto; bottom: 90px; left: 50%; transform: translateX(-50%); }
+  #zone-badge { top: auto; bottom: 64px; left: 50%; transform: translateX(-50%); }
+  body.tools-open #zone-badge { bottom: 140px; }   /* FASE 114: sube sólo si las ayudas están abiertas */
+  #tools-row { gap: 8px; }
 }
 
 /* Pantallas muy pequeñas (<400 px) — tap targets más grandes */

@@ -7051,6 +7051,13 @@ function setupEvents(){
   document.getElementById('btn-breathe').addEventListener('click',openBreathing);
   document.getElementById('btn-narrate').addEventListener('click',narrateCurrentZone);
   document.getElementById('btn-tips').addEventListener('click',openCurrentZonePanel);
+  // FASE 114: acordeón de ayudas (cerrado por defecto; se recuerda la elección en este dispositivo)
+  { const bar=document.getElementById('bottom-bar'), tg=document.getElementById('btn-tools-toggle');
+    const setOpen=(on)=>{ bar.classList.toggle('open',on); document.body.classList.toggle('tools-open',on); tg.setAttribute('aria-expanded',on?'true':'false');
+      try{ localStorage.setItem('aerocalma_tools',on?'1':'0'); }catch(e){} };
+    let saved=null; try{ saved=localStorage.getItem('aerocalma_tools'); }catch(e){}
+    setOpen(saved==='1');
+    tg.addEventListener('click',(e)=>{ e.stopPropagation(); setOpen(!bar.classList.contains('open')); }); }
   document.getElementById('btn-close-zone').addEventListener('click',closeZonePanel);
   document.getElementById('btn-close-hint').addEventListener('click',()=>document.getElementById('controls-hint').classList.add('hidden'));
 

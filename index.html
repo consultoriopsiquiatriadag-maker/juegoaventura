@@ -246,7 +246,9 @@
         <div id="zone-badge"></div>
 
         <!-- Botones inferiores -->
+        <!-- FASE 114: acordeón — cerrado sólo se ve "🌿 Ayudas"; al tocarlo se abren los tres botones -->
         <div id="bottom-bar">
+          <div id="tools-row">
             <button id="btn-breathe" class="hud-action-btn breathe-btn" aria-label="Abrir ejercicio de respiración 4-7-8">
                 🌬️ <span>Respirar</span>
             </button>
@@ -256,6 +258,10 @@
             <button id="btn-tips" class="hud-action-btn tips-btn" aria-label="Ver consejos e información de esta zona">
                 💡 <span>Consejos</span>
             </button>
+          </div>
+          <button id="btn-tools-toggle" type="button" aria-expanded="false" aria-controls="tools-row" aria-label="Mostrar u ocultar las ayudas: respirar, escuchar guía y consejos">
+              🌿 <span>Ayudas</span> <span class="tools-chev" aria-hidden="true">▴</span>
+          </button>
         </div>
 
         <div id="bag-chip" aria-hidden="true">🧳 Tu valija ✓</div>
