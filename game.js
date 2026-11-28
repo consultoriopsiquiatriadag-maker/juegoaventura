@@ -895,7 +895,7 @@ function _magCoverTex(title,c1,c2){
     ctx.font='16px Arial'; ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.fillText('Dr. Pedro Nicolas Dagnino',16,322); });
 }
 function buildMagazineStand(){
-  const spot=_freeSpot([{x:-6.5,z:-13.5},{x:6,z:-4.5},{x:-6,z:-4.5},{x:5.5,z:-17.5}],1.3)||{x:-6.5,z:-13.5};
+  const spot={x:13,z:-6};   // FASE 109: donde estaba la expendedora (antes quedaba en medio, al salir de seguridad)
   const face=spot.x<0?1:-1;
   const g=new THREE.Group(); g.name='magazineStand'; g.position.set(spot.x,0.09,spot.z); g.rotation.y=face*Math.PI/2;
   const parts=new THREE.Group(); g.add(parts);
@@ -1135,6 +1135,7 @@ function buildInteractiveSpots(){
   buildConsultorio();   // FASE 38
   buildRestrooms();     // FASE 44: sector de baños (antes que los demás: ocupa su lugar)
   buildAeroInfoCenter(); // FASE 78: Centro de Información (local ex AeroCafé)
+  buildMagazineStand(); // FASE 44: revistas digitales (FASE 109: antes que el mate, para que el dispenser no le quede delante)
   buildMateDispensers();// FASE 40: agua caliente para el mate
   buildReviewsMural();  // FASE 42: mural de reseñas
   buildDonationTotem(); // FASE 42: aporte voluntario
@@ -1143,7 +1144,6 @@ function buildInteractiveSpots(){
   buildInfoSigns();     // FASE 66: RENAPER, mapa, farmacia y medicina aeronáutica
   buildSaludMentalSign();// FASE 67: Centro virtual de Salud Mental
   buildAerolineasScreen(); // FASE 81: biblioteca audiovisual "Animate a volar"
-  buildMagazineStand(); // FASE 44: revistas digitales
   buildChargeStations();// FASE 44: estaciones de carga
   buildSeatSpot();      // FASE 46: asiento 14C (vuelo simulado)
 }
@@ -2190,7 +2190,7 @@ function _buildMateDispenser(x,z,face){
 function buildMateDispensers(){
   scene.updateMatrixWorld(true);
   // Uno por tramo del hall: check-in, seguridad, sala de espera, embarque
-  const bands=[[34,30,38],[14,12,16,18],[-4,-2,-6],[-16,-18,-14]];   // FASE 70: el último, antes del ventanal
+  const bands=[[34,30,38],[14,12,16,18],[-4,-2,-6,0,1,-1],[-16,-18,-14]];   // FASE 109: más lugares en la sala (el puesto de revistas ocupa uno)   // FASE 70: el último, antes del ventanal
   let n=0;
   bands.forEach(zs=>{
     for(const z of zs){
@@ -2200,6 +2200,7 @@ function buildMateDispensers(){
         for(const ax of [11.5,10.5,12.5]){
           const x=sd*ax;
           if(sd<0&&z>-11&&z<-3) continue;            // FASE 61: frente del consultorio, despejado
+          if(sd>0&&Math.abs(z+6)<2.6) continue;      // FASE 109: frente del puesto de revistas (13,-6), despejado
           if(_floorIsFree(x,z,0.7)&&_floorIsFree(x-sd*1.0,z,0.4)){
             _buildMateDispenser(x,z,-sd); placed=true; n++; break;
           }
