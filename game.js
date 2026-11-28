@@ -773,7 +773,7 @@ function buildAircraftNose(){
   const prof=[]; for(let i=0;i<=16;i++){ const t=i/16; prof.push(new THREE.Vector2(Math.max(0.001,Ro*Math.sqrt(1-t*t*0.985)),t*tipLen)); }
   const wt=tex(512,256,(ctx)=>{ ctx.fillStyle='#f3f1ec'; ctx.fillRect(0,0,512,256);
     ctx.fillStyle='#1b2430'; ctx.beginPath(); ctx.moveTo(150,70); ctx.lineTo(362,70); ctx.lineTo(340,118); ctx.lineTo(172,118); ctx.closePath(); ctx.fill();
-    ctx.fillStyle='#c62828'; ctx.fillRect(0,200,512,8); });
+    ctx.fillStyle='#16324a'; ctx.fillRect(0,198,512,9); ctx.fillStyle='#4ecdc4'; ctx.fillRect(0,209,512,4); });   // FASE 99: colores de la librea
   wt.encoding=THREE.sRGBEncoding;
   const cone=new THREE.Mesh(new THREE.LatheGeometry(prof,64),new THREE.MeshStandardMaterial({map:wt,roughness:0.45,metalness:0.1,side:THREE.DoubleSide}));
   cone.rotation.x=Math.PI/2; cone.rotation.y=Math.PI;   // eje del torno → +z; la franja queda arriba-adelante
@@ -2524,6 +2524,66 @@ function _clampAirside(pos,px,pz){
   if(_airsideOK(pos.x,pz)){ pos.z=pz; return; }
   if(_airsideOK(px,pz)){ pos.x=px; pos.z=pz; }
 }
+
+// ─── FASE 99: LIBREA PROPIA "AERO CALMA AIRLINES" · LV-PND ──────────
+// Aerolínea ficticia (sin marcas reales). Calcomanías finas pegadas por fuera
+// del fuselaje: no tocan el forro interior de la cabina, que es la misma pieza.
+// Una textura por lado para que el texto se lea bien de los dos costados.
+const AC_LIVERY={name:'AERO CALMA AIRLINES', reg:'LV-PND', navy:'#16324a', teal:'#4ecdc4', z0:-29.6, z1:-60.6, phA:-10, phB:44};
+function _acEmblemTex(){
+  return _ckTex(256,256,(c)=>{ const C=128;
+    c.fillStyle='#ffffff'; c.beginPath(); c.arc(C,C,118,0,Math.PI*2); c.fill();
+    c.fillStyle=AC_LIVERY.navy; c.beginPath(); c.arc(C,C,104,0,Math.PI*2); c.fill();
+    // Ola calma (turquesa) en la mitad de abajo
+    c.strokeStyle=AC_LIVERY.teal; c.lineWidth=14; c.lineCap='round';
+    c.beginPath(); c.moveTo(52,168); c.bezierCurveTo(92,138,120,198,160,168); c.bezierCurveTo(182,152,196,156,206,162); c.stroke();
+    // Avioncito blanco subiendo suave (apunta a la izquierda = hacia la nariz)
+    c.fillStyle='#ffffff'; c.save(); c.translate(C,104); c.rotate(0.22); c.beginPath();
+    c.moveTo(-70,0); c.quadraticCurveTo(-62,-9,-46,-9); c.lineTo(52,-7); c.lineTo(68,-30); c.lineTo(78,-30); c.lineTo(72,-4); c.lineTo(74,4); c.lineTo(-46,9); c.quadraticCurveTo(-62,9,-70,0); c.fill();
+    c.beginPath(); c.moveTo(-6,-4); c.lineTo(26,-52); c.lineTo(40,-52); c.lineTo(22,-2); c.fill();
+    c.beginPath(); c.moveTo(-6,4); c.lineTo(20,40); c.lineTo(32,40); c.lineTo(20,4); c.fill(); c.restore(); });
+}
+// Una franja curva del fuselaje (de phA° a phB° sobre la horizontal) a radio r.
+// UV: u avanza en el sentido de lectura de cada lado, v de abajo hacia arriba.
+function _acDecalGeo(side,r,cx,cy){
+  const L=AC_LIVERY, nz=64, np=12, pos=[], uv=[], idx=[];
+  for(let j=0;j<=np;j++){ const ph=THREE.MathUtils.degToRad(L.phA+(L.phB-L.phA)*j/np);
+    for(let i=0;i<=nz;i++){ const t=i/nz, z=L.z0+(L.z1-L.z0)*t;
+      pos.push(cx+side*r*Math.cos(ph),cy+r*Math.sin(ph),z); uv.push(side>0?t:1-t,j/np); } }
+  for(let j=0;j<np;j++) for(let i=0;i<nz;i++){ const a=j*(nz+1)+i,b=a+1,c=a+nz+1,d=c+1; idx.push(a,b,c,b,d,c); }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+function _acLiveryTex(side,Ro,cy){
+  const L=AC_LIVERY, len=L.z0-L.z1, arc=Ro*THREE.MathUtils.degToRad(L.phB-L.phA);
+  const W=2560, H=320, kx=W/len, ky=H/arc;
+  // De metros (z del mundo, altura y) a píxeles del lienzo de este lado
+  const X=z=>side>0?(L.z0-z)*kx:(z-L.z1)*kx;
+  const Y=y=>{ const ph=Math.asin(Math.max(-1,Math.min(1,(y-cy)/Ro))); return H-(Ro*(ph-THREE.MathUtils.degToRad(L.phA)))*ky; };
+  return _ckTex(W,H,(c)=>{
+    c.clearRect(0,0,W,H);
+    // Franja azul profunda abajo + línea turquesa (cheatline)
+    c.fillStyle=L.navy; c.fillRect(0,Y(0.62),W,H-Y(0.62)); c.fillStyle=L.teal; c.fillRect(0,Y(0.80),W,Y(0.66)-Y(0.80));
+    // Ventanillas a la altura de las de la cabina (una por fila)
+    c.fillStyle='#22303d'; const wy0=Y(1.55), wy1=Y(1.15), ww=0.22*kx;
+    _cabinRowsZ().forEach(z=>{ const x=X(z+0.25); c.beginPath(); if(c.roundRect) c.roundRect(x-ww/2,wy0,ww,wy1-wy0,ww*0.45); else c.rect(x-ww/2,wy0,ww,wy1-wy0); c.fill(); });
+    // Nombre de la aerolínea arriba de las ventanillas (letras compensadas: el lienzo no es cuadrado)
+    const txt=(t,zc,yb,hM,col,font)=>{ c.save(); c.translate(X(zc),Y(yb)); c.scale(1,ky/kx); c.fillStyle=col; c.textAlign='center'; c.textBaseline='alphabetic';
+      c.font=font.replace('#',Math.round(hM*kx)+'px'); c.fillText(t,0,0); c.restore(); };
+    txt(L.name,-42.5,1.85,0.72,L.navy,'bold # Arial');
+    // Matrícula en la parte trasera
+    txt(L.reg,-58.5,1.72,0.55,L.navy,'bold # Arial');
+    // Lado izquierdo: hueco de la puerta delantera (no tapar el vano)
+    if(side<0) c.clearRect(X(PLANE_DOOR.z1-0.12),Y(PLANE_DOOR.top+0.12),(PLANE_DOOR.z0-PLANE_DOOR.z1+0.24)*kx,H);
+  });
+}
+function _acLivery(cx,cy,Ro){
+  [-1,1].forEach(side=>{
+    const m=new THREE.Mesh(_acDecalGeo(side,Ro+0.012,cx,cy),new THREE.MeshStandardMaterial({map:_acLiveryTex(side,Ro,cy),alphaTest:0.4,roughness:0.45,metalness:0.1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    m.name='acLivery'; m.receiveShadow=true; scene.add(m);
+  });
+}
+
 function buildAirside(){
   const A=AIRSIDE, AP=A.ap, {cy,R,shell,zFront,zRear,x:cx}=CABIN, Ro=R+shell;
   const add=(geo,m,x,y,z,rx=0,ry=0,rz=0)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.set(rx,ry,rz); o.castShadow=true; o.receiveShadow=true; scene.add(o); return o; };
@@ -2591,9 +2651,10 @@ function buildAirside(){
   { const sh=new THREE.Shape(); sh.moveTo(0,0); sh.lineTo(-4.6,5.6); sh.lineTo(-6.8,5.6); sh.lineTo(-6.9,0); sh.closePath();
     const fg=new THREE.ExtrudeGeometry(sh,{depth:0.3,bevelEnabled:false}); fg.rotateY(-Math.PI/2);
     const fin=new THREE.Mesh(fg,navyM); fin.position.set(cx+0.15,cy+Ro-0.35,-59.6); fin.castShadow=true; scene.add(fin);
-    const sg=new THREE.Shape(); sg.moveTo(-1.4,1.7); sg.lineTo(-3.3,4.0); sg.lineTo(-4.2,4.0); sg.lineTo(-2.3,1.7); sg.closePath();
-    const sgeo=new THREE.ExtrudeGeometry(sg,{depth:0.32,bevelEnabled:false}); sgeo.rotateY(-Math.PI/2);
-    const stripe=new THREE.Mesh(sgeo,mkStd(0x4ecdc4,0.5,0.1)); stripe.position.set(cx+0.16,cy+Ro-0.35,-59.6); scene.add(stripe); }
+    // FASE 99: emblema propio de AeroCalma Airlines en los dos lados de la deriva
+    const em=new THREE.Mesh(new THREE.PlaneGeometry(2.5,2.5),new THREE.MeshStandardMaterial({map:_acEmblemTex(),alphaTest:0.4,roughness:0.45,metalness:0.1,side:THREE.DoubleSide}));
+    [-1,1].forEach(sd=>{ const e=em.clone(); e.position.set(cx+sd*0.18,cy+Ro-0.35+3.0,-64.2); e.rotation.y=Math.PI/2; scene.add(e); }); }
+  _acLivery(cx,cy,Ro);   // FASE 99: librea AERO CALMA AIRLINES · LV-PND
   // Tren de nariz
   add(new THREE.CylinderGeometry(0.1,0.1,1.2,10),greyM,cx,AP+1.05,-28.4);
   [-0.18,0.18].forEach(dx=>add(new THREE.CylinderGeometry(0.34,0.34,0.22,16),darkM,cx+dx,AP+0.34,-28.4,0,0,Math.PI/2));
