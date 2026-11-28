@@ -3746,8 +3746,7 @@ function buildHallAmbience(){
   const benchPositions=[[-8,-14],[8,-14],[-8,-10],[8,-10]];
   benchPositions.forEach(([px,pz])=>{ buildAirportBench(px,pz); });
 
-  // Scattered luggage carts
-  [[-5,38],[5,38],[-3,36],[3,36],[-4,40],[4,40]].forEach(([px,pz])=>{ addSuitcase(px,pz); });
+  // FASE 102: se quitaron 6 valijas sueltas mal llamadas (posición NaN: invisibles pero dibujadas)
 
   // Vending machines near lounge
   addVending(13,-6);   // FASE 61: la de (-13,-6) tapaba el consultorio
