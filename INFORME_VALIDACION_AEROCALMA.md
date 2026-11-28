@@ -73,3 +73,20 @@ Claves en `localStorage` (sólo en el dispositivo): `aerocalma_consent`, `aeroca
 - Vuelo completo con todos los audios de principio a fin (se usaron saltos).
 - Lectores de pantalla.
 - Llegada de datos a la cuenta de Google Tag Manager.
+
+---
+
+## 5. Actualización 28/11/2026 (F95–F107)
+
+- **Celulares reales:** el Dr. Dagnino probó el recorrido en sus teléfonos (27/11/2026): «excelente». Desde F95 se ven los mismos personajes que en la computadora.
+- **Centro de Información:** las 8 voces (30–37) cargan y suenan al elegir cada tarjeta; con el sonido apagado no suenan.
+- **F105, Madrid oculto mientras estás en Buenos Aires:** llamadas de dibujo por cuadro (sombras incluidas), misma PC:
+
+| Lugar | Antes | Después |
+|---|---|---|
+| Hall de entrada | 3.596 | 2.965 |
+| Puerta A7 | 2.703 | 2.074 |
+| Cabina | 2.146 | 1.523 |
+
+  Madrid aparece sola al llegar (fundido del desembarque, menú o salto de zona); la sala de equipajes, el avión con la librea y el saludo del encuentro se verificaron después del cambio.
+

@@ -1,6 +1,6 @@
 # AeroCalma — Referencias y licencias
 
-**Actualizado:** 26/11/2026. Complementa `REFERENCIAS_EXTERNAS_AEROCALMA.md` (análisis de repositorios de la serie F26–F39).
+**Actualizado:** 28/11/2026. Complementa `REFERENCIAS_EXTERNAS_AEROCALMA.md` (análisis de repositorios de la serie F26–F39).
 
 ---
 
@@ -19,7 +19,9 @@
 | Recurso | Origen |
 |---|---|
 | Código, escenarios 3D y personas del aeropuerto | Originales, generados por código |
-| Voces (`audios/voz`, `altoparlantes`, `tripulacion`, `comandante`) | Grabaciones propias del consultorio (los originales `.m4a` no se publican) |
+| Voces (`audios/voz`, `altoparlantes`, `tripulacion`, `comandante`), incluidas las 8 del Centro de Información (30–37, F96) | Grabaciones propias del consultorio (los originales `.m4a` no se publican) |
+| Aerolínea **AERO CALMA AIRLINES**, matrícula **LV-PND**, emblema y aerolíneas de los tableros (Brisa, Horizonte, Nubes del Sur, Albatros, Pampa Air, Gaviota) | **Ficticias**, creadas para el juego (F99–F103). Los códigos de vuelo (ACL, BRS, HZT, NUB, ALB, PMP, GVT) son inventados para el juego |
+| `privacidad.html` | Política de privacidad propia (F106) |
 | `assets/dr-dagnino.jpg` | Foto propia del Dr. Pedro Nicolas Dagnino |
 | Textos de zonas, Centro de Información, pausa y vuelo | Redacción original del proyecto; **pendiente revisión profesional final** |
 
@@ -40,3 +42,5 @@
 ## 4. Marcas
 
 Aerolíneas Argentinas se menciona únicamente para atribuir la playlist enlazada. "PSA", "RENAPER" y "ANAC" se nombran con fines informativos. No se usan logotipos de terceros.
+
+Desde F101 no quedan marcas de aerolíneas reales como decorado: el cartel de IBERIA del check-in pasó a ser de AERO CALMA AIRLINES, el vuelo del recorrido es el **ACL 3421** y los tableros usan aerolíneas ficticias.

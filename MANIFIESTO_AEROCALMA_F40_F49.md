@@ -60,3 +60,40 @@ Fases anteriores de la misma serie de trabajo: F60–F73 (conversaciones, PSA, c
 6. Evaluar un humanoide GLB con esqueleto (sólo modelos CC0) si se quiere un avatar más realista.
 7. Probar el vuelo completo con audio en un celular real (en las pruebas se usaron saltos).
 8. Política de privacidad completa revisada por un especialista (hoy hay un aviso y consentimiento básico).
+
+---
+
+## 4. Continuación F84–F107 (pedidos del Dr., 27–28/11/2026)
+
+| Fase | Qué se hizo | Commit |
+|---|---|---|
+| F84 | Ventanal polarizado en la puerta A7 y cielo más azul (el exterior ya no se ve quemado) | `1b77a64` |
+| F85 | Personajes con esqueleto (Quaternius, CC0) elegibles como avatar; carga diferida en tercera persona | `39c1605` |
+| F86–F88 | Pasajeros del hall y de la sala de embarque, agentes y handling con esqueleto; animación sólo cerca o a la vista | `7d89545` · `1102a7b` · `bee991e` |
+| F89–F90 | Madrid, PSA (gorra, charreteras, placa, arma y tonfa), agente del B2, doctor, TCP y pilotos con esqueleto; pose sentada y saludo | `562c891` · `4de45ba` |
+| F91 | Personajes a 1,96 m (escala del aeropuerto); doctor sentado | `2aba6a0` |
+| F92 | Aviso de privacidad sólo en el menú y compacto; «Iniciar recorrido» más grande | `bb97fb4` |
+| F93–F94 | Las personas esquivan al jugador, a veces lo frenan («¡Tenga cuidado en su paso, por favor!») y no se las puede atravesar | `3e8b910` · `acd023d` |
+| F95–F97 | Personajes con esqueleto también en celular; Centro de Información con la voz del Dr. (audios 30–37), que suena al elegir la tarjeta | `f67014c` · `150379c` · `6da5c0f` |
+| F98 | Cartel luminoso elevado del Centro de Información Aeronáutica | `72cc8bc` |
+| F99 | Librea propia del avión de la puerta A7: AERO CALMA AIRLINES, matrícula LV-PND, emblema en la deriva | `d9f6c2a` |
+| F100 | Se quitaron las cintas de equipaje sueltas detrás de los mostradores | `0ffa9b9` |
+| F101 | Sin marcas reales de aerolíneas: cartel AERO CALMA, vuelo ACL 3421, aerolíneas ficticias en los tableros | `9aadffb` |
+| F102 | Se quitaron 6 valijas decorativas mal ubicadas (invisibles) | ver `git log` |
+| F103 | La librea también en el avión de llegada en Madrid | ver `git log` |
+| F104 | La persona que te espera en Madrid te saluda con la mano | ver `git log` |
+| F105 | Madrid se dibuja sólo cuando estás ahí (≈ 600 llamadas de dibujo menos por cuadro en Buenos Aires) | ver `git log` |
+| F106 | Página `privacidad.html` con la política completa y botones para desactivar la medición y borrar los datos locales | ver `git log` |
+| F107 | Esta actualización de la documentación | ver `git log` |
+
+### Estado de los pendientes de la sección 3 (28/11/2026)
+
+1. **Textos educativos y terapéuticos:** siguen pendientes de revisión profesional final (ahora el Centro de Información suena con la voz del Dr.).
+2. **Sonido del hall:** licencia **todavía no confirmada**. Si no se consigue el permiso del autor, reemplazarlo por una grabación propia o una con licencia CC0.
+3. **Celulares reales:** probados por el Dr. el 27/11/2026, «excelente».
+4. **Madrid:** resuelto en F105 de otra manera (se oculta hasta que llegás, en lugar de armarse durante el vuelo). La memoria no baja, pero sí el trabajo de dibujo.
+5. **Brillo del exterior:** resuelto en F84.
+6. **Humanoide con esqueleto:** resuelto en F85–F91 (modelos CC0).
+7. Vuelo completo con audio en un celular real: pendiente.
+8. **Política de privacidad:** publicada en F106; conviene que la revise un especialista en protección de datos.
+
