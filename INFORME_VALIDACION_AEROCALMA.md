@@ -90,3 +90,11 @@ Claves en `localStorage` (sólo en el dispositivo): `aerocalma_consent`, `aeroca
 
   Madrid aparece sola al llegar (fundido del desembarque, menú o salto de zona); la sala de equipajes, el avión con la librea y el saludo del encuentro se verificaron después del cambio.
 
+---
+
+## 6. Actualización 29/11/2026 (F108–F116)
+
+- **Tarjeta 9 (F111–F112):** las 9 tarjetas cargan; la novena muestra títulos y subtítulos y suena con la voz del Dr. (audio 38, 3 min 26 s). El resto de las tarjetas se ve igual que antes.
+- **Sin cartel «Activar controles» (F113):** «Iniciar Recorrido» entra directo; con el teclado se camina antes de tomar el mouse (4 m en 1,2 s con W). En la vista previa de desarrollo el navegador no deja tomar el mouse: aparece el aviso «Hacé click en la escena…». **Falta confirmar en un navegador real** que el mouse se toma con el mismo click de inicio.
+- **Acordeón de ayudas (F114):** cerrado al empezar; abierto, el cartel de la zona sube para no tapar los botones. Se recuerda la elección en `aerocalma_tools` (agregado a `privacidad.html`).
+- **No verificado todavía:** vuelo completo con audio en celular real, lectores de pantalla.
