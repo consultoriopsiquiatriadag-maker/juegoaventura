@@ -8162,7 +8162,7 @@ function startFlight(){
     // Aproximación y aterrizaje
     {label:'landing',cap:['🛬','Aproximación','Atravesamos las nubes. Las luces bajan para aterrizar.'],
      f:()=>{ _cabinDim(true); _setWindowView('fog'); _flight.skyTarget=1.2; _flight.tiltTarget=0.02; _engineSet(0.07,450,3); _flight.shakeTarget=_fl(0.001,0.002,0.003); },w:5,tag:['n','Normal: zumbidos de flaps y el golpe del tren al bajar']},
-    {cap:['🛬','Aterrizando','Ya se ve la pista. Un toque suave y listo.'],f:()=>{ _setWindowView('ground'); _flight.skyTarget=3.2; },w:4},
+    {cap:['🛬','Aterrizando','Ya se ve la pista. Falta muy poco.'],f:()=>{ _setWindowView('ground'); _flight.skyTarget=3.2; },w:4},
     {cap:['🛬','Toque en la pista','Puede ser suave o firme. Después, un rugido y un empuje hacia adelante: es para frenar.','n','Normal: reversores y frenos'],f:()=>{ _thump(1); _flight.bump=_fl(0.008,0.025,0.03); _flight.tiltTarget=0; _engineSet(0.15,820,0.8); _flight.skyTarget=0.8; },w:4},
     {f:()=>{ _engineSet(0.045,300,4); _flight.skyTarget=0.12; _flight.shakeTarget=0.001; },w:2},
     {cap:['🏁','¡Llegaste a Madrid!','Nuestro vuelo ha llegado a su fin.'],f:()=>_cabinDim(false),a:C+'CM07-fin-del-vuelo.mp3'},
