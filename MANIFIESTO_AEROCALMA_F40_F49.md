@@ -109,12 +109,13 @@ Fases anteriores de la misma serie de trabajo: F60–F73 (conversaciones, PSA, c
 | F113 | Sin el cartel «Activar controles»: se entra directo, se camina con el teclado y el primer click toma el mouse | `57a7054` |
 | F114 | Barra de ayudas (Respirar, Escuchar guía, Consejos) como acordeón plegable, cerrado al empezar | `4c0c036` |
 | F115 | Cartel del aterrizaje: «Ya se ve la pista. Falta muy poco.» (antes prometía un toque suave) | ver `git log` |
-| F116 | Esta actualización de la documentación | ver `git log` |
+| F116 | Esta actualización de la documentación | `0fd036c` |
+| F117 | Sonido del hall propio (murmullo hecho con las grabaciones del Dr.); se quitó el audio extraído de YouTube | ver `git log` |
 
 ### Estado de los pendientes (29/11/2026)
 
 1. **Textos educativos y terapéuticos:** revisados por el Dr. en el documento «AeroCalma — Revisión de textos educativos» (28/11/2026); cambios aplicados en F110, F111 y F115.
-2. **Sonido del hall:** licencia **todavía no confirmada**.
+2. **Sonido del hall:** resuelto en F117 con un ambiente propio. El audio anterior (extraído de YouTube, sin licencia) ya no se publica, aunque sigue en el historial de git.
 3. **Vuelo completo con audio en un celular real:** pendiente (incluye probar el acordeón de ayudas y la tarjeta 9).
 4. **Mouse de entrada en la computadora (F113):** verificar en un navegador real; la vista previa de desarrollo no permite tomar el mouse.
 5. **Accesibilidad con lector de pantalla y sólo teclado:** pendiente.

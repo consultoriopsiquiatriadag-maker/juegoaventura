@@ -7672,9 +7672,9 @@ function buildAmbientPad(){
   });
 }
 
-// FASE 72: sonido real de hall. Se quitó el murmullo sintetizado (tenía
-// demasiados graves). Ahora suena en bucle una grabación real de un hall de
-// aeropuerto: audios/ambiente/hall-aeropuerto.mp3. Pasa por un filtro que
+// FASE 72: sonido de hall en bucle: audios/ambiente/hall-aeropuerto.mp3.
+// FASE 117: el archivo es propio (murmullo armado con las grabaciones del Dr.,
+// ver herramientas/generar-ambiente-hall.py). Pasa por un filtro que
 // recorta los graves profundos (<100 Hz) para que no retumbe. Si el archivo
 // no está, el hall queda sólo con la música suave.
 const HALL_REC_URL='audios/ambiente/hall-aeropuerto.mp3';

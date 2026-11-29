@@ -1,6 +1,6 @@
 # AeroCalma — Referencias y licencias
 
-**Actualizado:** 28/11/2026. Complementa `REFERENCIAS_EXTERNAS_AEROCALMA.md` (análisis de repositorios de la serie F26–F39).
+**Actualizado:** 29/11/2026. Complementa `REFERENCIAS_EXTERNAS_AEROCALMA.md` (análisis de repositorios de la serie F26–F39).
 
 ---
 
@@ -23,14 +23,14 @@
 | Aerolínea **AERO CALMA AIRLINES**, matrícula **LV-PND**, emblema y aerolíneas de los tableros (Brisa, Horizonte, Nubes del Sur, Albatros, Pampa Air, Gaviota) | **Ficticias**, creadas para el juego (F99–F103). Los códigos de vuelo (ACL, BRS, HZT, NUB, ALB, PMP, GVT) son inventados para el juego |
 | `privacidad.html` | Política de privacidad propia (F106) |
 | `assets/dr-dagnino.jpg` | Foto propia del Dr. Pedro Nicolas Dagnino |
-| Textos de zonas, Centro de Información, pausa y vuelo | Redacción original del proyecto; **pendiente revisión profesional final** |
+| Textos de zonas, Centro de Información, pausa y vuelo | Redacción original del proyecto; revisados por el Dr. el 28/11/2026 |
+| **Sonido del hall** `audios/ambiente/hall-aeropuerto.mp3` | Ambiente **propio** (F117, 29/11/2026): murmullo armado con las grabaciones de voz del Dr. superpuestas, con cambios de tono y reverberación de sala grande, más un soplido de aire acondicionado. Se genera con `herramientas/generar-ambiente-hall.py`. Reemplaza al audio anterior, extraído de YouTube y sin licencia |
 
 ## 3. Contenido de terceros y enlaces
 
 | Recurso | Cómo se usa | Condición |
 |---|---|---|
 | **Personajes con esqueleto** `assets/avatar/*.glb` (8 modelos) | Avatar elegible en "Personalizar mi experiencia", pasajeros del hall y la sala de embarque (F86–F87) personal sin rostro propio: agentes y handling (F88, modelos Suit y Worker recoloreados como uniforme) y, en F89, Madrid, la PSA (con gorra, charreteras, placa, arma enfundada y tonfa modeladas por código), la agente del B2 y el doctor; en F90, TCP (gorro, pañuelo, alas) y pilotos (gorra, anteojos de sol, charreteras, alas; pose sentada y saludo armados sobre los huesos) | **CC0 1.0** — Quaternius, *Ultimate Modular Men* (feb. 2022) y *Ultimate Modular Women* (abr. 2022). Convertidos a GLB con sólo 5 animaciones (Idle, Idle_Neutral, Walk, Run, Wave); se quitó la pistola del modelo "Suit" |
-| **Sonido del hall** `audios/ambiente/hall-aeropuerto.mp3` | Fondo del hall (procesado: graves recortados, bucle) | ⚠️ **Licencia no confirmada.** Archivo descargado ("Sonido Ultra Realista 3D Binaural"). Confirmar permiso del autor o reemplazar por grabación propia o CC0 |
 | Playlist "Animate a volar" — Aerolíneas Argentinas | Sólo enlace a YouTube, con atribución | Sin logos, sin descarga, sin embebido; se aclara que no hay convenio ni patrocinio |
 | GeoFS (Cessna 172 en Buenos Aires) | Enlace externo | Servicio de terceros, se abre en otra pestaña |
 | RENAPER (argentina.gob.ar) | Enlace externo | Sitio oficial |
