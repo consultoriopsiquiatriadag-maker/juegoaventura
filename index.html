@@ -2,7 +2,8 @@
 <html lang="es">
 <head>
     <!-- Etiqueta de Google (Google Tag Manager · GTM-NLW39K7T)
-         Solo se carga si la persona acepta la medición en el aviso de privacidad.
+         Se carga al iniciar el recorrido (aceptación informada por la leyenda bajo el botón),
+         salvo que la persona haya elegido «No contar mis visitas» en Privacidad.
          Modo de consentimiento: todo denegado por defecto; al aceptar se habilita
          únicamente la medición de visitas (analytics), nunca publicidad. -->
     <script>
@@ -91,6 +92,8 @@
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                 </button>
             </div>
+            <!-- FASE 127: aviso implícito; el cartel con botones confundía a los pacientes -->
+            <p class="start-consent">Al iniciar el recorrido aceptás que contemos visitas de forma estadística (Google), sin publicidad. Lo que anotás queda sólo en tu dispositivo. <button id="btn-privacy-open2" class="footer-btn" type="button">Ver opciones de privacidad</button></p>
             <button id="btn-profile" class="btn-ghost btn-profile" type="button" aria-label="Personalizar mi experiencia: nombre, personaje y cámara">✨ <span>Personalizar mi experiencia</span></button>
             <div class="menu-toggles">
                 <button id="btn-toggle-calm" class="btn-calm-toggle" aria-pressed="false" aria-label="Modo Calma: estimulación reducida, para ansiedad alta o sensibilidad sensorial">🧘 Calma</button>
@@ -1057,20 +1060,20 @@
 <script src="game.js"></script>
     <!-- Aviso de privacidad y consentimiento de medición -->
     <div id="privacy-banner" class="privacy-banner hidden" role="dialog" aria-modal="false" aria-labelledby="privacy-title">
-        <p id="privacy-title" class="pb-text"><b>🔒 Privacidad:</b> ¿nos dejás contar visitas de forma estadística (Google)? Lo que anotás en el recorrido queda sólo en tu dispositivo.</p>
+        <p id="privacy-title" class="pb-text"><b>🔒 Privacidad:</b> al iniciar el recorrido contamos visitas de forma estadística (Google). Lo que anotás en el recorrido queda sólo en tu dispositivo. Si preferís que no, elegí «No contar mis visitas».</p>
         <details class="pb-more">
             <summary>Más información</summary>
             <ul>
-                <li>Si aceptás: se miden visitas y uso general del sitio, de forma estadística. No se usa para publicidad.</li>
-                <li>Si rechazás: no se carga ninguna herramienta de medición. El juego funciona igual.</li>
+                <li>Medición: se cuentan visitas y uso general del sitio, de forma estadística. No se usa para publicidad.</li>
+                <li>Si elegís «No contar mis visitas», no se carga ninguna herramienta de medición. El juego funciona igual.</li>
                 <li>Tus datos personales están protegidos por la Ley 25.326. Podés cambiar tu elección cuando quieras desde «Privacidad», al pie del menú.</li>
                 <li>Consultas: <a href="mailto:consultoriopsiquiatriadag@gmail.com">consultoriopsiquiatriadag@gmail.com</a></li>
                 <li><a href="privacidad.html" target="_blank" rel="noopener">Leer la política de privacidad completa</a></li>
             </ul>
         </details>
         <div class="pb-actions">
-            <button id="btn-privacy-reject" class="btn-ghost" type="button">No, gracias</button>
-            <button id="btn-privacy-accept" class="btn-primary" type="button">Sí, acepto</button>
+            <button id="btn-privacy-reject" class="btn-ghost" type="button">No contar mis visitas</button>
+            <button id="btn-privacy-accept" class="btn-primary" type="button">Está bien</button>
         </div>
     </div>
     <script>
@@ -1086,12 +1089,15 @@
           if(had){ gtag('consent','update',{analytics_storage:'denied'}); }
         });
         document.getElementById('btn-privacy-open').addEventListener('click',show);
-        // Sólo en el menú principal (no durante la carga ni en el juego): antes tapaba la
-        // pantalla de carga y confundía. Sin respuesta, la medición queda apagada.
+        document.getElementById('btn-privacy-open2').addEventListener('click',show);
+        // FASE 127: aceptación implícita. Ya no se abre solo: la leyenda bajo «Iniciar Recorrido»
+        // avisa, y al iniciar sin haber elegido se habilita la medición. Quien eligió
+        // «No contar mis visitas» queda respetado. Hasta iniciar, no se carga nada.
+        ['btn-start','btn-start-from-info'].forEach(function(id){ var el=document.getElementById(id);
+          if(el) el.addEventListener('click',function(){ if(!get()){ set('granted'); window.aeroLoadGTM(); } hide(); }); });
         var menu=document.getElementById('main-menu');
-        function sync(){ var inMenu=menu&&!menu.classList.contains('hidden'); if(!inMenu) hide(); else if(!get()) show(); }
+        function sync(){ var inMenu=menu&&!menu.classList.contains('hidden'); if(!inMenu) hide(); }
         if(menu&&window.MutationObserver) new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:['class']});
-        sync();
       })();
     </script>
 </body>
