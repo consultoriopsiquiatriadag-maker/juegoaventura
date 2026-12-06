@@ -1484,6 +1484,7 @@ const PSA_F={skin:0xdcab88,hair:0x100b08,top:0x1d1f25,pants:0x1a1b20,shoes:0x111
 const PSA_M={skin:0xc28d66,hair:0x2a2826,top:0x1d1f25,pants:0x1a1b20,shoes:0x111111,role:'police',
   female:false,hairStyle:'short',temples:0x8e8a84,stubble:0x8b8680,noHat:true,psaUniform:true,iris:0x3b2416,glasses:false,seed:33};
 let psaArchOfficer=null;
+const psaOfficers=[];            // FASE 121: oficiales del control (el más cercano atiende cada carril)
 // FASE 63: tripulantes de cabina (TCP). Ella: piel clara, pelo castaño cobrizo
 // tirante con rodete, ojos claros, labios rojos y pañuelo azul/marino/amarillo.
 // Él: piel clara, pelo castaño oscuro, barba completa oscura, corbata azul.
@@ -1494,23 +1495,33 @@ const TCP_M={skin:0xeac3a8,hair:0x3b271a,top:0xfbfbf8,pants:0x1c2a5e,shoes:0x111
 // Al llegar al arco central, el oficial se te pone enfrente y te avisa que hay
 // que hacer un control. Pasos guiados: bandeja → arco → (a veces) detector
 // manual → "todo en orden". Una vez por recorrido.
-const _psa={state:'idle',home:null,t:0,ph:0,timer:null};
+// FASE 121: lo mismo en los tres carriles (arcos en x=-8, 0 y 8). Atiende el
+// oficial más cercano; si tiene que cruzar un separador (x=±4, z 1..15), lo
+// rodea por delante (z=15.8) en vez de atravesarlo.
+const SEC_LANES=[-8,0,8];
+const _psa={state:'idle',home:null,t:0,ph:0,timer:null,o:null,lane:0,path:null};
 function updateSecurityCheck(delta){
-  const o=psaArchOfficer; if(!o) return;
   const p=camera.position, S=_psa;
   if(S.state==='idle'){
-    if(!isGameActive||isPaused||uiModalOpen||_flight||_autoWalk) return;
-    if(p.z<14.4&&p.z>9.4&&Math.abs(p.x)<3.6){
-      S.state='approach'; S.t=0; S.home={x:o.position.x,z:o.position.z,ry:o.rotation.y}; o._psa=true;
+    if(!psaArchOfficer||!isGameActive||isPaused||uiModalOpen||_flight||_autoWalk) return;
+    const lane=SEC_LANES.find(l=>Math.abs(p.x-l)<3.6);
+    if(lane!=null&&p.z<14.4&&p.z>9.4){
+      const pool=psaOfficers.length?psaOfficers:[psaArchOfficer];
+      const o=pool.reduce((a,b)=>Math.abs(b.position.x-lane)<Math.abs(a.position.x-lane)?b:a);
+      S.o=o; S.lane=lane; S.state='approach'; S.t=0; S.home={x:o.position.x,z:o.position.z,ry:o.rotation.y}; o._psa=true;
+      const cross=x=>[-4,4].some(d=>(x-d)*(lane-d)<0);
+      S.path=cross(o.position.x)?[{x:o.position.x,z:15.8},{x:lane+(o.position.x>lane?1.6:-1.6),z:15.8}]:[];
       showToast('👮 Un momento, por favor…');
     }
     return;
   }
+  const o=S.o; if(!o) return;
   if(S.state==='approach'){
     releaseMovementKeys(); joystick.nx=joystick.ny=0;   // la persona se detiene
     S.t+=delta;
-    const tx=Math.max(-1.4,Math.min(1.4,p.x)), tz=p.z-1.35;
-    if(_psaStep(o,tx,tz,delta,1.9)||S.t>4){
+    if(S.path.length){ if(_psaStep(o,S.path[0].x,S.path[0].z,delta,1.9)) S.path.shift(); if(S.t<9) return; }
+    const tx=Math.max(S.lane-1.4,Math.min(S.lane+1.4,p.x)), tz=p.z-1.35;
+    if(_psaStep(o,tx,tz,delta,1.9)||S.t>9){
       o.rotation.y=Math.atan2(p.x-o.position.x,p.z-o.position.z);
       _relaxPose(o,0); S.state='talk'; openPsa();
     }
@@ -1521,6 +1532,8 @@ function updateSecurityCheck(delta){
     return;
   }
   if(S.state==='return'){
+    if(S.path===null){ const cross=[-4,4].some(d=>(o.position.x-d)*(S.home.x-d)<0); S.path=cross?[{x:o.position.x,z:15.8},{x:S.home.x,z:15.8}]:[]; }
+    if(S.path.length){ if(_psaStep(o,S.path[0].x,S.path[0].z,delta,1.4)) S.path.shift(); return; }
     if(_psaStep(o,S.home.x,S.home.z,delta,1.4)){
       o.rotation.y=S.home.ry; _relaxPose(o,0); o._psa=false; S.state='done';
     }
@@ -1578,7 +1591,7 @@ function _psaAct(a){
   else if(a==='finish') closePsa(true);
 }
 function openPsa(){
-  const o=psaArchOfficer, f=o&&o.userData.female;
+  const o=_psa.o||psaArchOfficer, f=o&&o.userData.female;
   document.getElementById('psa-ava').textContent=f?'👮‍♀️':'👮‍♂️';
   document.getElementById('psa-who').textContent=(f?'👮‍♀️':'👮‍♂️')+' Policía de Seguridad Aeroportuaria';
   _psaShow('intro');
@@ -1587,10 +1600,10 @@ function openPsa(){
 function closePsa(passed){
   clearTimeout(_psa.timer);
   closeUiModal('psa-modal');
-  _psa.state='return';
+  _psa.state='return'; _psa.path=null;
   if(passed){
-    // Del otro lado del arco, mirando hacia la sala de embarque
-    camera.position.set(0,camera.position.y,5.4);
+    // Del otro lado del arco de su carril, mirando hacia la sala de embarque
+    camera.position.set(_psa.lane||0,camera.position.y,5.4);
     if(isMobile){ mobileYaw=0; } else camera.rotation.set(0,0,0,'YXZ');
     showToast('✅ Control de seguridad superado. Seguí hacia la Sala de Embarque.');
     if(typeof logInteraction==='function') logInteraction('security','control');
@@ -6466,6 +6479,7 @@ function spawnStaffNPCs(){
     const fem=d.arch?archFemale:((i%2===0)!==archFemale);
     const npc=buildCharacter(fem?PSA_F:PSA_M);
     if(d.arch) psaArchOfficer=npc;
+    psaOfficers.push(npc);
     npc.position.set(d.x,0,d.z); npc.rotation.y=d.ry;
     npc.userData.isNPC=true; npc.userData.isStaff=true;
     npc.userData.idlePhase=Math.random()*Math.PI*2;
