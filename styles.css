@@ -2080,6 +2080,14 @@ body.has-bag #bag-chip { display: block; }
 .kc-dl dd { color: var(--mid); }
 .kc-pend { color: #9a6a17; font-style: italic; }
 .kc-src { font-size: .78rem; color: var(--text-light); line-height: 1.5; margin: 10px 0 0; }
+/* FASE 126: sensaciones en el vuelo */
+.kc-gh { color: var(--deep); font-size: .95rem; margin: 14px 0 6px; }
+.kc-sens-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.kc-sens { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid #dbe6ef; background: #f8fbfd; cursor: pointer; text-align: left; font-family: inherit; font-weight: 600; font-size: .9rem; color: var(--deep); line-height: 1.3; transition: border-color .2s; }
+.kc-sens:hover, .kc-sens:focus-visible { border-color: var(--accent); }
+.kc-sens-ico { font-size: 1.3rem; flex: none; }
+.kc-alert strong { color: #5a3a10; }
+@media (max-width: 520px) { .kc-sens-list { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .kc-dl { grid-template-columns: 1fr; } .kc-dl dt { border-bottom: 0; padding-bottom: 0; } .kc-ac-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .kc-ac { transition: none; } .kc-ac:hover { transform: none; } }
 /* FASE 111: tarjetas con secciones (alimentación) */

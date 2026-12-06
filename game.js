@@ -10436,15 +10436,46 @@ function _kcOpenAc(acId){
   _kcShow(out);
   logInteraction('conocimiento','ficha_'+a.id);
 }
+// FASE 126: Sensaciones en el vuelo (14 tarjetas, js/aeronaves.js)
+function _kcOpenSens(focusId){
+  const sec=KC_SECTIONS.find(s=>s.id==='sensaciones');
+  const out=[_kcBack('Todas las categorías',()=>{ _kcShow(null); const c=document.querySelector('#kc-grid [data-kc="sensaciones"]'); if(c) c.focus(); }),
+    _kcEl('h3','kc-h',sec.ico+'  '+sec.title),
+    _kcEl('p','kc-p','Lo que el cuerpo puede sentir durante un vuelo, por qué pasa y qué ayuda. Cada tarjeta indica también cuándo una sensación no es lo esperable y conviene avisar o consultar.')];
+  KC_SENS_GROUPS.forEach(([g,lab])=>{
+    out.push(_kcEl('h4','kc-gh',lab));
+    const ul=_kcEl('div','kc-sens-list');
+    KC_SENS.filter(c=>c.g===g).forEach(c=>{ const b=_kcEl('button','kc-sens'); b.type='button'; b.dataset.sens=c.id;
+      b.append(_kcEl('span','kc-sens-ico',c.ico),_kcEl('span',null,c.t)); b.addEventListener('click',()=>_kcOpenSensCard(c.id)); ul.appendChild(b); });
+    out.push(ul); });
+  out.push(_kcEl('p','kc-src','Información general y educativa: no reemplaza la consulta médica. Fuentes: '+KC_SENS_SRC));
+  _kcShow(out);
+  if(focusId){ const b=document.querySelector('#kc-view [data-sens="'+focusId+'"]'); if(b) b.focus(); }
+  logInteraction('conocimiento','cat_sensaciones');
+}
+function _kcOpenSensCard(id){
+  const i=KC_SENS.findIndex(c=>c.id===id); if(i<0) return; const c=KC_SENS[i];
+  const out=[_kcBack('Sensaciones en el vuelo',()=>_kcOpenSens(c.id)), _kcEl('h3','kc-h',c.ico+'  '+c.t)];
+  const sec=_kcEl('div','kc-sec');
+  [['Qué se siente',c.s],['Por qué pasa',c.p],['Qué ayuda',c.a]].forEach(([t,x])=>{ sec.appendChild(_kcEl('h4',null,t)); sec.appendChild(_kcEl('p',null,x)); });
+  out.push(sec);
+  const w=_kcEl('div','kc-alert'); w.appendChild(_kcEl('strong',null,'Cuándo no es lo esperable. ')); w.append(c.w); out.push(w);
+  const nav=_kcEl('div','ai-nav'), prev=KC_SENS[i-1], next=KC_SENS[i+1];
+  const mk=(lab,tgt)=>{ const b=_kcEl('button','btn-ghost',lab); b.type='button'; if(tgt) b.addEventListener('click',()=>_kcOpenSensCard(tgt.id)); else b.disabled=true; return b; };
+  nav.append(mk('← Anterior',prev),mk('Siguiente →',next)); out.push(nav);
+  out.push(_kcEl('p','kc-src','Información general y educativa: no reemplaza la consulta médica. Fuentes: '+KC_SENS_SRC));
+  _kcShow(out);
+  logInteraction('conocimiento','sens_'+c.id);
+}
 function openKnowledge(){
   const grid=document.getElementById('kc-grid');
   if(grid&&!grid.children.length) KC_SECTIONS.forEach(s=>{ const b=document.createElement('button'); b.type='button'; b.className='ai-card kc-card'; b.dataset.kc=s.id;
-    const ready=_kcHasData()&&!!KC_CATS[s.id];
+    const ready=_kcHasData()&&(!!KC_CATS[s.id]||(s.id==='sensaciones'&&typeof KC_SENS!=='undefined'));
     const ic=document.createElement('span'); ic.className='ai-ico'; ic.textContent=s.ico;
     const tt=document.createElement('span'); tt.className='ai-t'; tt.textContent=s.title;
     const sh=document.createElement('span'); sh.className='ai-s'; sh.textContent=s.short;
     b.append(ic,tt,sh);
-    if(ready){ b.setAttribute('aria-label',s.title+': '+s.short); b.addEventListener('click',()=>_kcOpenCat(s.id)); }
+    if(ready){ b.setAttribute('aria-label',s.title+': '+s.short); b.addEventListener('click',()=>s.id==='sensaciones'?_kcOpenSens():_kcOpenCat(s.id)); }
     else { b.disabled=true; b.setAttribute('aria-label',s.title+': próximamente');
       const soon=document.createElement('span'); soon.className='kc-soon'; soon.textContent='Próximamente'; b.appendChild(soon); }
     grid.appendChild(b); });
