@@ -655,7 +655,7 @@ let gateFlaps=[], gateFlapTarget=0, gateLed=null, _autoWalk=null;
 
 function buildBoarding(){
   const Z=GATE.z;
-  zoneHeader(0,Z+1.6,'✈  PUERTA A7  ·  GATE A7  ·  EMBARQUE',0xef4444);
+  // FASE 124: se quitó el cartel colgante 'PUERTA A7 · GATE A7 · EMBARQUE'
   // ── Frente vidriado con marco metálico (deja ver la manga y el avión)
   const glass=new THREE.MeshStandardMaterial({color:0xcfe8f6,transparent:true,opacity:0.22,roughness:0.06,metalness:0.1,depthWrite:false});
   [[-GATE.half,-GATE.open-0.45],[GATE.open+0.45,GATE.half]].forEach(([a,b])=>{
@@ -3849,11 +3849,7 @@ function buildCheckIn(){
     sign(x+i*5.5,8.5,z-0.4,1.2,0.45,0.08,ot,0,0x113300);
     box(x+i*5.5,7.5,z-0.4,0.04,2.5,0.04,0x888888,false,false);
   }
-  // Cartel colgante sobre el pasillo central: hacia el Control de Seguridad
-  const secT=tex(512,160,(ctx)=>{ ctx.fillStyle='#1d2733'; ctx.fillRect(0,0,512,160); ctx.fillStyle='#f2c230'; ctx.fillRect(0,0,512,6); ctx.fillRect(0,154,512,6);
-    ctx.font='bold 44px Arial'; ctx.textAlign='center'; ctx.fillText('↑  Control de Seguridad',256,72); ctx.fillStyle='#ffffff'; ctx.font='30px Arial'; ctx.fillText('Security · Por el pasillo central',256,122); });
-  sign(x,4.6,z+1.5,4.4,1.4,0.08,secT,0,0x111111);
-  [-1.9,1.9].forEach(dx=>box(x+dx,5.3,z+1.5,0.04,4,0.04,0x888888,false,false));
+  // FASE 124: se quitó el cartel colgante 'Control de Seguridad · Por el pasillo central'
   // FASE 101: cartel de la aerolínea propia (antes una marca real) en la pared izquierda
   const at=_ckTex(1024,512,(ctx)=>{ const g=ctx.createLinearGradient(0,0,0,512); g.addColorStop(0,'#1b4a78'); g.addColorStop(1,'#16324a'); ctx.fillStyle=g; ctx.fillRect(0,0,1024,512);
     ctx.fillStyle='#4ecdc4'; ctx.fillRect(0,440,1024,14);
@@ -3866,7 +3862,7 @@ function buildCheckIn(){
 // ─── SECURITY ────────────────────────────────────
 function buildSecurity(){
   const x=0,z=8;
-  zoneHeader(x,z+7,'CONTROL DE SEGURIDAD  ·  SECURITY  🔍',0xf59e0b);
+  // FASE 124: se quitó el cartel colgante 'CONTROL DE SEGURIDAD · SECURITY'
   // 3 lanes
   [-8,0,8].forEach(dx=>{
     // Carril: arco centrado (la franja guía pasa justo por el del medio) y,
@@ -3898,7 +3894,7 @@ function buildSecurity(){
 // ─── LOUNGE ──────────────────────────────────────
 function buildLounge(){
   const x=0,z=-10;
-  zoneHeader(x,z+7,'🛋  SALA DE EMBARQUE  ·  DEPARTURE LOUNGE',0x10b981);
+  // FASE 124: se quitó el cartel colgante 'SALA DE EMBARQUE · DEPARTURE LOUNGE'
   // Seating
   // (el grupo central se quitó: tapaba el paso hacia la puerta de embarque)
   [[-10,-6],[10,-6],[-10,-9],[10,-9]].forEach(([dx,dz])=>{
