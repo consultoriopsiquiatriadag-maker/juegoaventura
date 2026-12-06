@@ -1506,6 +1506,7 @@ function updateSecurityCheck(delta){
     if(!psaArchOfficer||!isGameActive||isPaused||uiModalOpen||_flight||_autoWalk) return;
     const lane=SEC_LANES.find(l=>Math.abs(p.x-l)<3.6);
     if(lane!=null&&p.z<14.4&&p.z>9.4){
+      if(_psaWarn.state!=='idle') return;                  // FASE 123: primero termina el aviso
       const pool=psaOfficers.length?psaOfficers:[psaArchOfficer];
       const o=pool.reduce((a,b)=>Math.abs(b.position.x-lane)<Math.abs(a.position.x-lane)?b:a);
       S.o=o; S.lane=lane; S.state='approach'; S.t=0; S.home={x:o.position.x,z:o.position.z,ry:o.rotation.y}; o._psa=true;
@@ -9772,6 +9773,7 @@ function collidePlayerNPCs(pos,delta){
     const d=Math.hypot(dx,dz)||0.001, R=NPC_RADIUS*(n.scale.x||1);
     if(d<R){ pos.x=n.position.x+dx/d*R; pos.z=n.position.z+dz/d*R; touching=n; }   // te empuja hacia afuera
   }
+  if(touching!==_psaWarn.last){ if(touching&&touching.userData.role==='civilian') _psaWarnHit(); _psaWarn.last=touching; }   // FASE 123
   if(_push.cool>0) _push.cool-=delta;
   if(touching&&touching===_push.npc&&_pav.speed>0.4) _push.t+=delta; else { _push.t=Math.max(0,_push.t-delta*2); if(touching) _push.npc=touching; }
   if(_push.t>0.35&&_push.cool<=0&&!uiModalOpen&&isGameActive&&_push.npc.userData.role==='civilian'){   // sólo pasajeros (no la PSA ni el personal)
@@ -9785,6 +9787,54 @@ function collidePlayerNPCs(pos,delta){
     showToast('😠 «'+line+'»');
     if(audioEnabled&&!isSpeaking) _speakTTS(line);
     logInteraction('npc','empujon');
+  }
+}
+
+// ─── FASE 123: LA PSA SE ACERCA SI CHOCÁS VARIAS VECES ──────
+// Si chocás a 3 pasajeros en menos de un minuto, el oficial de la PSA más
+// cercano camina hasta vos, te mira y te dice «Tenga cuidado, por favor».
+// Después vuelve a su lugar. No interrumpe el control de seguridad y no se
+// repite antes de 2 minutos.
+const PSA_WARN={hits:3,window:60,cool:120,lines:['Tenga cuidado, por favor.','Tenga cuidado, por favor. Vamos con calma.']};
+const _psaWarn={times:[],last:null,cool:0,state:'idle',o:null,home:null,t:0,ph:0};
+function _psaWarnHit(){
+  const now=clock.getElapsedTime(); _psaWarn.times=_psaWarn.times.filter(t=>now-t<PSA_WARN.window); _psaWarn.times.push(now);
+  if(_psaWarn.times.length<PSA_WARN.hits||_psaWarn.cool>0||_psaWarn.state!=='idle') return;
+  if(['approach','talk','return'].includes(_psa.state)) return;           // ya está el control de seguridad
+  const p=camera.position; let o=null, bd=Infinity;
+  for(const n of npcs){ if(!n.visible||n._psa||n.userData.role!=='police') continue; const d=Math.hypot(n.position.x-p.x,n.position.z-p.z); if(d<bd){bd=d;o=n;} }
+  if(!o||bd>40) return;
+  _psaWarn.times=[]; _psaWarn.o=o; _psaWarn.state='approach'; _psaWarn.t=0; o._psa=true;
+  _psaWarn.home={x:o.position.x,z:o.position.z,ry:o.rotation.y};
+}
+function updatePsaWarn(delta){
+  const S=_psaWarn; if(S.cool>0) S.cool-=delta;
+  if(S.state==='idle') return;
+  const o=S.o, p=camera.position;
+  const step=(tx,tz,sp)=>{ const dx=tx-o.position.x, dz=tz-o.position.z, d=Math.hypot(dx,dz);
+    if(d<0.1){ o.position.y=0; return true; }
+    const st=Math.min(d,sp*delta*(calmMode?0.75:1)); o.position.x+=dx/d*st; o.position.z+=dz/d*st;
+    o.rotation.y=_lerpAngle(o.rotation.y,Math.atan2(dx,dz),Math.min(1,delta*8));
+    S.ph+=delta*sp*4.2; _walkPose(o,S.ph,1); o.position.y=Math.abs(Math.cos(S.ph))*0.025; return false; };
+  if(S.state==='approach'){
+    if(!isGameActive||_flight||_autoWalk||_deplaning){ S.state='return'; return; }
+    S.t+=delta;
+    const dx=p.x-o.position.x, dz=p.z-o.position.z, d=Math.hypot(dx,dz)||1;
+    if(d>1.3&&S.t<10){ step(p.x-dx/d*1.2,p.z-dz/d*1.2,2.3); return; }
+    o.rotation.y=Math.atan2(p.x-o.position.x,p.z-o.position.z); _relaxPose(o,0);
+    _bump.freeze=Math.max(_bump.freeze,1.8); releaseMovementKeys(); joystick.nx=joystick.ny=0; velocity.set(0,0,0);
+    const line=PSA_WARN.lines[Math.floor(Math.random()*PSA_WARN.lines.length)];
+    showToast((o.userData.female?'👮‍♀️':'👮‍♂️')+' «'+line+'»');
+    if(audioEnabled&&!isSpeaking) _speakTTS(line);
+    logInteraction('npc','psa_cuidado');
+    S.state='talk'; S.t=0; return;
+  }
+  if(S.state==='talk'){
+    S.t+=delta; o.rotation.y=_lerpAngle(o.rotation.y,Math.atan2(p.x-o.position.x,p.z-o.position.z),Math.min(1,delta*4));
+    if(S.t>2.6) S.state='return'; return;
+  }
+  if(S.state==='return'&&step(S.home.x,S.home.z,1.5)){
+    o.rotation.y=S.home.ry; _relaxPose(o,0); o._psa=false; S.state='idle'; S.o=null; S.cool=PSA_WARN.cool;
   }
 }
 
@@ -10856,6 +10906,7 @@ function animate(){
   updateAutoWalk(delta);        // FASE 43: caminata guiada por la manga
   updateGuideArrows(delta);     // FASE 58: flechas guía en el piso
   updateSecurityCheck(delta);   // FASE 62: control de la PSA en el arco
+  updatePsaWarn(delta);         // FASE 123: la PSA se acerca si chocás varias veces
   updateCockpitPilots(delta,t);   // FASE 63: los pilotos saludan
   updateEntranceDoors(delta);     // FASE 66: puertas automáticas
   updateSecurityBelts(delta);     // FASE 69: cintas del control de seguridad
