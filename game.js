@@ -8723,8 +8723,16 @@ function _guideNodes(){
   const cabin=[P(0,GATE.z+1.1),...JETWAY.map(([x,z])=>P(x,z)),P(0,-35.0),...seat];
   if(p.z<GATE.z) return cabin;                           // manga y avión
   // Por el pasillo central; en la sala de embarque se esquiva el kiosco de información (0,-10)
+  // FASE 120: mientras no se hizo el check-in, las flechas llevan primero al
+  // mostrador B2 (5.5, 25.2). Al pasar hacia seguridad sin hacerlo, siguen solas.
+  if(checkinState!=='ok'&&p.z>24.6){
+    const ze=ZONE_DATA.find(d=>d.id==='entrance').position.z;
+    return [P(0,ze),P(0,29.4),P(3.4,27.6),P(5.5,26.9)];
+  }
   const hall=['entrance','checkin','security','lounge'].map(id=>{ const z=ZONE_DATA.find(d=>d.id===id); return P(id==='lounge'?1.8:0,z.position.z); });
   hall.push(P(0.4,GATE.z+2.1));                           // tótem de escaneo
+  // FASE 120: desde el mostrador B2 se vuelve primero al pasillo (no cruza el mesón)
+  if(p.z>23.6&&p.z<29&&p.x>1.6) hall.splice(1,1,P(p.x,27.4),P(0,27.4));
   return gateFlapTarget?hall.concat(cabin):hall;
 }
 // Recorta la ruta desde el tramo más cercano a la persona
