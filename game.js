@@ -10380,23 +10380,75 @@ function buildKnowledgeCenter(){
 // Pantalla de consulta (FASE 119: estructura; las fichas llegan en las fases siguientes)
 const KC_SECTIONS=[
   {id:'reactores',ico:'✈️',title:'Reactores comerciales',short:'A320 · 737 · 777 · A380 · 747'},
-  {id:'ejecutivos',ico:'💼',title:'Jets ejecutivos',short:'Learjet 35 · Learjet 60 y otros'},
+  {id:'ejecutivos',ico:'💼',title:'Jets ejecutivos',short:'Learjet 35 · 60 · CJ3 · Phenom 300'},
   {id:'general',ico:'🛩️',title:'Aviación general',short:'Cessna 172 · 182 · Piper PA-28'},
   {id:'turbohelices',ico:'🌀',title:'Turbohélices',short:'Twin Otter · ATR 42/72 · Caravan'},
-  {id:'helicopteros',ico:'🚁',title:'Helicópteros',short:'Bell 206 · Bell 407 y otros'},
-  {id:'regionales',ico:'🛬',title:'Regionales de pequeño porte',short:'Transporte regional de pasajeros'},
+  {id:'helicopteros',ico:'🚁',title:'Helicópteros',short:'Bell 206 · 407 · R44 · H125'},
+  {id:'regionales',ico:'🛬',title:'Regionales de pequeño porte',short:'ERJ 145 · CRJ200 · Saab 340 · 1900D'},
   {id:'sensaciones',ico:'💓',title:'Sensaciones en el vuelo',short:'Qué se puede sentir y por qué'},
   {id:'comparador',ico:'⚖️',title:'Comparador',short:'Dos aeronaves, lado a lado'}
 ];
+// FASE 125: las seis categorías de aeronaves ya tienen fichas (js/aeronaves.js)
+const _kcHasData=()=>typeof KC_AIRCRAFT!=='undefined';
+function _kcEl(tag,cls,txt){ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; }
+function _kcShow(view){   // view: null = inicio
+  const home=document.getElementById('kc-home'), v=document.getElementById('kc-view'), intro=document.querySelector('#kc-modal .kc-intro');
+  if(!view){ v.classList.add('hidden'); v.replaceChildren(); home.classList.remove('hidden'); if(intro) intro.classList.remove('hidden'); return; }
+  home.classList.add('hidden'); if(intro) intro.classList.add('hidden');
+  v.replaceChildren(...view); v.classList.remove('hidden');
+  const box=document.querySelector('#kc-modal .interact-box'); if(box) box.scrollTop=0;
+  const f=v.querySelector('.kc-h'); if(f){ f.tabIndex=-1; f.focus({preventScroll:true}); }
+}
+function _kcBack(label,fn){ const b=_kcEl('button','kc-back','← '+label); b.type='button'; b.addEventListener('click',fn); return b; }
+function _kcOpenCat(id,focusAc){
+  const sec=KC_SECTIONS.find(s=>s.id===id), cat=KC_CATS[id]; if(!sec||!cat) return;
+  const out=[_kcBack('Todas las categorías',()=>{ _kcShow(null); const c=document.querySelector('#kc-grid [data-kc="'+id+'"]'); if(c) c.focus(); }),
+    _kcEl('h3','kc-h',sec.ico+'  '+sec.title), _kcEl('p','kc-p',cat.intro)];
+  const g=_kcEl('div','kc-ac-grid');
+  KC_AIRCRAFT.filter(a=>a.cat===id).forEach(a=>{ const b=_kcEl('button','kc-ac'); b.type='button'; b.dataset.ac=a.id;
+    const cr=KC_CREDITS[a.id]; if(cr){ const im=document.createElement('img'); im.src=cr.src; im.alt=''; im.loading='lazy'; b.appendChild(im); }
+    b.appendChild(_kcEl('span',null,a.name)); b.setAttribute('aria-label','Ver ficha: '+a.name);
+    b.addEventListener('click',()=>_kcOpenAc(a.id)); g.appendChild(b); });
+  out.push(g);
+  const d=_kcEl('details','kc-block'); d.appendChild(_kcEl('summary',null,'Lo que se siente en esta categoría'));
+  cat.block.forEach(([t,p])=>{ d.appendChild(_kcEl('h4',null,t)); d.appendChild(_kcEl('p',null,p)); });
+  out.push(d, _kcEl('p','kc-alert',KC_ALERT));
+  _kcShow(out);
+  if(focusAc){ const b=document.querySelector('#kc-view [data-ac="'+focusAc+'"]'); if(b) b.focus(); }
+  logInteraction('conocimiento','cat_'+id);
+}
+function _kcOpenAc(acId){
+  const a=KC_AIRCRAFT.find(x=>x.id===acId); if(!a) return;
+  const sec=KC_SECTIONS.find(s=>s.id===a.cat), cr=KC_CREDITS[a.id];
+  const out=[_kcBack(sec.title,()=>_kcOpenCat(a.cat,a.id)), _kcEl('h3','kc-h',a.name)];
+  if(cr){ const fig=_kcEl('figure','kc-fig'); const im=document.createElement('img'); im.src=cr.src; im.alt='Foto de un '+a.name; fig.appendChild(im);
+    const cap=_kcEl('figcaption',null,'Foto: '+cr.author+' · ');
+    const l=_kcEl('a',null,cr.license); l.href=cr.page; l.target='_blank'; l.rel='noopener'; cap.appendChild(l); cap.append(' · Wikimedia Commons');
+    cap.append('. Foto documental: los colores y marcas que se ven son los del avión fotografiado.');
+    fig.appendChild(cap); out.push(fig); }
+  const dl=_kcEl('dl','kc-dl');
+  KC_FIELDS.forEach(([k,lab])=>{ const v=a.f[k]; if(!v) return; dl.appendChild(_kcEl('dt',null,lab));
+    const dd=_kcEl('dd',v===KC_PEND?'kc-pend':null,v); dl.appendChild(dd); });
+  out.push(dl);
+  if(a.notes.length){ const s=_kcEl('div','kc-sec'); a.notes.forEach(([t,p])=>{ s.appendChild(_kcEl('h4',null,t)); s.appendChild(_kcEl('p',null,p)); }); out.push(s); }
+  out.push(_kcEl('p','kc-src','La altitud habitual es orientativa: la deciden la tripulación y el control de tránsito según el peso, el viento y la ruta. La altitud máxima es el límite certificado.'));
+  out.push(_kcEl('p','kc-src','Fuentes: '+a.src));
+  _kcShow(out);
+  logInteraction('conocimiento','ficha_'+a.id);
+}
 function openKnowledge(){
   const grid=document.getElementById('kc-grid');
-  if(grid&&!grid.children.length) KC_SECTIONS.forEach(s=>{ const b=document.createElement('button'); b.type='button'; b.className='ai-card kc-card'; b.dataset.kc=s.id; b.disabled=true;
-    b.setAttribute('aria-label',s.title+': próximamente');
+  if(grid&&!grid.children.length) KC_SECTIONS.forEach(s=>{ const b=document.createElement('button'); b.type='button'; b.className='ai-card kc-card'; b.dataset.kc=s.id;
+    const ready=_kcHasData()&&!!KC_CATS[s.id];
     const ic=document.createElement('span'); ic.className='ai-ico'; ic.textContent=s.ico;
     const tt=document.createElement('span'); tt.className='ai-t'; tt.textContent=s.title;
     const sh=document.createElement('span'); sh.className='ai-s'; sh.textContent=s.short;
-    const soon=document.createElement('span'); soon.className='kc-soon'; soon.textContent='Próximamente';
-    b.append(ic,tt,sh,soon); grid.appendChild(b); });
+    b.append(ic,tt,sh);
+    if(ready){ b.setAttribute('aria-label',s.title+': '+s.short); b.addEventListener('click',()=>_kcOpenCat(s.id)); }
+    else { b.disabled=true; b.setAttribute('aria-label',s.title+': próximamente');
+      const soon=document.createElement('span'); soon.className='kc-soon'; soon.textContent='Próximamente'; b.appendChild(soon); }
+    grid.appendChild(b); });
+  _kcShow(null);
   openUiModal('kc-modal');
   logInteraction('conocimiento','ver');
   setTimeout(()=>{ const c=document.getElementById('btn-close-kc'); if(c) c.focus(); },60);

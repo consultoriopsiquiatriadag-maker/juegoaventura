@@ -686,8 +686,11 @@
             <p class="ib-eyebrow">✈️ Centro de Conocimiento Aeronáutico</p>
             <h2 id="kc-title">¿En qué avión vas a viajar?</h2>
             <p class="kc-intro">No todos los vuelos son iguales: un avión de línea, un jet ejecutivo, una avioneta o un helicóptero suenan, vibran y se sienten distinto. Acá vas a poder conocer cada tipo de aeronave y qué esperar a bordo.</p>
-            <p class="ai-note">Contenido educativo en preparación: las fichas se suman de a poco y con fuentes verificadas.</p>
-            <div id="kc-grid" class="ai-grid kc-grid"></div>
+            <div id="kc-home">
+                <p class="ai-note">Datos técnicos de fuentes oficiales (EASA, FAA, EUROCONTROL). Textos de sensaciones en revisión clínica.</p>
+                <div id="kc-grid" class="ai-grid kc-grid"></div>
+            </div>
+            <div id="kc-view" class="kc-view hidden" aria-live="polite"></div>
             <div class="ib-actions">
                 <button id="btn-kc-aeroinfo" class="btn-ghost" type="button">Ver también: Entender el vuelo →</button>
                 <button id="btn-kc-back" class="btn-ghost" type="button">Volver al aeropuerto</button>
@@ -1046,6 +1049,7 @@
 </div>
 
 <script src="js/data.js"></script>
+<script src="js/aeronaves.js"></script>
 <script src="js/flight-schedule.js"></script>
 <script src="js/assets-lib.js"></script>
 <script src="js/ceiling-signage.js"></script>

@@ -2054,6 +2054,34 @@ body.has-bag #bag-chip { display: block; }
 .kc-card:disabled:hover { border-color: #dbe6ef; transform: none; }
 .kc-soon { font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: #1f7a73; background: #e2f6f4; border-radius: 999px; padding: 2px 8px; margin-top: 4px; }
 @media (max-width: 640px) { .kc-grid { grid-template-columns: repeat(2, 1fr); } }
+/* FASE 125: fichas de aeronaves */
+.kc-view { text-align: left; }
+.kc-back { background: none; border: 0; color: #1f7a73; font: 600 .92rem var(--ff-body, inherit); padding: 8px 0; min-height: 44px; cursor: pointer; }
+.kc-back:hover, .kc-back:focus-visible { text-decoration: underline; }
+.kc-h { font-family: var(--ff-display); color: var(--deep); font-size: 1.4rem; margin: 4px 0 6px; }
+.kc-p { color: var(--mid); font-size: .95rem; line-height: 1.55; margin: 0 0 12px; }
+.kc-ac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 8px 0 16px; }
+.kc-ac { display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 14px; border: 1.5px solid #dbe6ef; background: #f8fbfd; cursor: pointer; text-align: left; transition: border-color .2s, transform .2s; }
+.kc-ac:hover, .kc-ac:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+.kc-ac img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: #0d2a40; }
+.kc-ac span { padding: 8px 10px 10px; font-weight: 600; color: var(--deep); font-size: .9rem; line-height: 1.25; }
+.kc-block { border: 1.5px solid #dbe6ef; border-radius: 14px; padding: 4px 14px; margin: 0 0 12px; background: #fbfdfe; }
+.kc-block summary { cursor: pointer; font-weight: 700; color: var(--deep); padding: 10px 0; min-height: 44px; display: flex; align-items: center; }
+.kc-block h4, .kc-sec h4 { color: var(--deep); font-size: .95rem; margin: 12px 0 4px; }
+.kc-block p, .kc-sec p { color: var(--mid); font-size: .92rem; line-height: 1.55; margin: 0 0 8px; }
+.kc-alert { background: #fff6ec; border-left: 4px solid #e8a04a; border-radius: 10px; padding: 10px 12px; color: #6b4a1c; font-size: .88rem; line-height: 1.5; margin: 8px 0 12px; }
+.kc-fig { margin: 0 0 10px; }
+.kc-fig img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 14px; display: block; background: #0d2a40; }
+.kc-fig figcaption { font-size: .74rem; color: var(--text-light); margin-top: 4px; }
+.kc-fig figcaption a { color: inherit; }
+.kc-dl { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; margin: 6px 0 12px; border-top: 1px solid #e4edf3; }
+.kc-dl dt, .kc-dl dd { margin: 0; padding: 8px 6px; border-bottom: 1px solid #e4edf3; font-size: .9rem; line-height: 1.45; }
+.kc-dl dt { font-weight: 700; color: var(--deep); }
+.kc-dl dd { color: var(--mid); }
+.kc-pend { color: #9a6a17; font-style: italic; }
+.kc-src { font-size: .78rem; color: var(--text-light); line-height: 1.5; margin: 10px 0 0; }
+@media (max-width: 520px) { .kc-dl { grid-template-columns: 1fr; } .kc-dl dt { border-bottom: 0; padding-bottom: 0; } .kc-ac-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .kc-ac { transition: none; } .kc-ac:hover { transform: none; } }
 /* FASE 111: tarjetas con secciones (alimentación) */
 .ai-points li.ai-sec { list-style: none; margin: 18px 0 6px -20px; font-family: var(--ff-display); font-size: 1.12rem; color: var(--deep); border-bottom: 2px solid #dbe6ef; padding-bottom: 4px; }
 .ai-points li.ai-sub { list-style: none; margin: 10px 0 4px -20px; font-weight: 700; color: var(--deep); }
