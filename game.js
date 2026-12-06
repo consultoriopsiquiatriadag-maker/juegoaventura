@@ -1130,6 +1130,7 @@ function buildInteractiveSpots(){
   buildConsultorio();   // FASE 38
   buildRestrooms();     // FASE 44: sector de baños (antes que los demás: ocupa su lugar)
   buildAeroInfoCenter(); // FASE 78: Centro de Información (local ex AeroCafé)
+  buildKnowledgeCenter(); // FASE 119: Centro de Conocimiento Aeronáutico (entrada)
   buildMagazineStand(); // FASE 44: revistas digitales (FASE 109: antes que el mate, para que el dispenser no le quede delante)
   buildMateDispensers();// FASE 40: agua caliente para el mate
   buildReviewsMural();  // FASE 42: mural de reseñas
@@ -1827,6 +1828,8 @@ function setupInteractionUI(){
   _syncBreathUI();
   on('btn-close-aeroinfo',closeAeroInfo); on('btn-ai-back-airport',closeAeroInfo); on('btn-ai-list',_aiShowList); on('btn-ai-listen',_aiSpeak);   // FASE 78
   on('btn-ai-prev',()=>_aiShowCard(_ai.idx-1)); on('btn-ai-next',()=>_aiShowCard(_ai.idx+1));
+  on('btn-close-kc',closeKnowledge); on('btn-kc-back',closeKnowledge);   // FASE 119
+  on('btn-kc-aeroinfo',()=>{ closeKnowledge(); setTimeout(openAeroInfo,80); });
   const _aig=document.getElementById('aeroinfo-grid'); if(_aig) _aig.addEventListener('click',(e)=>{ const b=e.target.closest('[data-ai]'); if(b) _aiShowCard(+b.dataset.ai); });
   on('btn-profile',openProfileModal); on('btn-profile-save',saveProfileModal); on('btn-profile-cancel',closeProfileModal);
   on('btn-close-profile',closeProfileModal); on('btn-profile-reset',resetProfileModal);
@@ -1899,6 +1902,7 @@ function setupInteractionUI(){
     else if(!document.getElementById('flight-setup').classList.contains('hidden')) closeUiModal('flight-setup');
     else if(!document.getElementById('care-modal').classList.contains('hidden')){ if(!document.getElementById('care-detail').classList.contains('hidden')) _careMenu(); else closeCare(); }
     else if(!document.getElementById('aeroinfo-modal').classList.contains('hidden')){ if(_ai.idx>=0) _aiShowList(); else closeAeroInfo(); }
+    else if(!document.getElementById('kc-modal').classList.contains('hidden')) closeKnowledge();   // FASE 119
     else if(!document.getElementById('sm-modal').classList.contains('hidden')) closeUiModal('sm-modal');
     else if(!document.getElementById('cafe-modal').classList.contains('hidden')){ clearTimeout(_cafeTimer); closeUiModal('cafe-modal'); }
     else if(!document.getElementById('mate-modal').classList.contains('hidden')){ clearTimeout(_mateTimer); closeUiModal('mate-modal'); }
@@ -3786,9 +3790,7 @@ function buildEntrance(){
     ctx.fillStyle='#5ba4d4'; ctx.font='40px Arial'; ctx.fillText('BIENVENIDO · WELCOME · BIENVENUE',512,190);
   });
   sign(x,10,z+2.5,18,3,0.15,wt,0,0x0a1628);
-  // Info desk
-  box(x,0,z-3,9,1.15,1.9,0x2d4a63); box(x,1.15,z-3,9,0.12,1.9,0x9fb3c8);
-  addMonitor(x-2,1.2,z-3.6); addMonitor(x+2,1.2,z-3.6);
+  // FASE 119: el puesto de información (decorativo) se reemplazó por el Centro de Conocimiento Aeronáutico (buildKnowledgeCenter)
   // Luggage carts
   [-11,-9,-7,8,10,12].forEach(dx=>addCart(x+dx,z-1));
   // Plants
@@ -10211,6 +10213,127 @@ const AEROINFO_VOZ={vuela:'30-info-como-vuela',turb:'31-info-turbulencia',sonido
 function _aiSpeak(){ const it=AEROINFO[_ai.idx]; if(!it) return; const txt=it.title+'. '+it.points.map(p=>{ const s=_aiPointText(p); return /[.!?:]$/.test(s)?s:s+'.'; }).join(' ');
   const v=AEROINFO_VOZ[it.id]; if(v) _playSrc(VOICE_DIR+v+'.mp3',txt); else _speakTTS(txt); }
 function closeAeroInfo(){ cancelAnimationFrame(_ai.raf); _ai.idx=-1; stopSpeech(); closeUiModal('aeroinfo-modal'); }
+// ─── FASE 119: CENTRO DE CONOCIMIENTO AERONÁUTICO ─────────────
+// Isla redonda justo al entrar (donde estaba el puesto de información):
+// mostrador, tótem con dos pantallas (se ve desde la puerta y desde el
+// check-in), cartel colgante de doble cara y cuatro maquetas a escala hechas
+// por código. Sin luces nuevas: brillo con materiales emisivos.
+const KC={x:0,z:44.6,r:2.5};
+function _kcSignTex(){
+  return _ckTex(1600,400,(c)=>{
+    const g=c.createLinearGradient(0,0,0,400); g.addColorStop(0,'#173a5e'); g.addColorStop(1,'#0d2440');
+    c.fillStyle=g; c.fillRect(0,0,1600,400);
+    c.fillStyle='#4ecdc4'; c.fillRect(0,0,1600,12); c.fillRect(0,388,1600,12);
+    c.textAlign='center'; c.shadowColor='rgba(120,230,220,0.8)'; c.shadowBlur=22;
+    c.fillStyle='#ffffff'; c.font='bold 104px Arial'; c.fillText('CENTRO DE CONOCIMIENTO',800,170,1520);
+    c.fillText('AERONÁUTICO',800,288,1520);
+    c.shadowBlur=0; c.fillStyle='#9fe6df'; c.font='italic 52px Georgia'; c.fillText('¿En qué avión vas a viajar?',800,362,1520);
+  });
+}
+function _kcScreenTex(){
+  return _ckTex(800,500,(c)=>{
+    c.fillStyle='#0f2340'; c.fillRect(0,0,800,500);
+    c.fillStyle='#4ecdc4'; c.fillRect(0,0,800,70); c.fillStyle='#06201e'; c.textAlign='center'; c.font='bold 38px Arial'; c.fillText('¿En qué avión vas a viajar?',400,48);
+    const it=[['✈️','Reactores'],['💼','Ejecutivos'],['🛩️','Aviación general'],['🌀','Turbohélices'],['🚁','Helicópteros'],['🛬','Regionales']];
+    it.forEach(([ic,t],i)=>{ const col=i%3,row=Math.floor(i/3),x=30+col*250,y=96+row*170;
+      c.fillStyle='#1c3a5c'; c.fillRect(x,y,240,154); c.font='62px "Segoe UI Emoji",Arial'; c.fillStyle='#fff'; c.fillText(ic,x+120,y+82);
+      c.font='bold 26px Arial'; c.fillStyle='#e6f1fb'; c.fillText(t,x+120,y+132,224); });
+    c.fillStyle='#9fc6e4'; c.font='22px Arial'; c.fillText('Acercate y tocá la pantalla para consultar',400,480);
+  });
+}
+// Maquetas a escala (≈1,2 m), colores de la aerolínea ficticia
+function _kcModel(kind){
+  const g=new THREE.Group(), W=mkStd(0xc4d0dc,0.35,0.25), N=mkStd(0x16324a,0.5,0.2), T=mkMat(0x4ecdc4,{emissive:0x1f8f88,emissiveIntensity:0.5}), D=mkStd(0x2a3440,0.6,0.3);   // gris acero: se despega del hall blanco
+  const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); g.add(m); return m; };
+  const fus=(r,len,mat)=>{ add(new THREE.CylinderGeometry(r,r,len,16),mat,0,0,0,0,0,Math.PI/2); add(new THREE.SphereGeometry(r,16,10),mat,len/2,0,0).scale.set(1.6,1,1); add(new THREE.ConeGeometry(r,r*3,16),mat,-len/2-r*1.5,r*0.25,0,0,0,Math.PI/2); };
+  if(kind==='jet'){
+    fus(0.085,1.0,W); add(mkBox(0.9,0.012,0.13),N,-0.02,0,0.26,0,0.55,0); add(mkBox(0.9,0.012,0.13),N,-0.02,0,-0.26,0,-0.55,0);
+    [0.24,-0.24].forEach(z=>add(new THREE.CylinderGeometry(0.035,0.035,0.16,12),D,0.09,-0.07,z,0,0,Math.PI/2));
+    add(mkBox(0.18,0.2,0.012),T,-0.6,0.15,0,0,0,-0.35); add(mkBox(0.12,0.01,0.34),N,-0.62,0.02,0);
+    add(mkBox(0.8,0.04,0.006),T,0.05,0.03,0.084); add(mkBox(0.8,0.04,0.006),T,0.05,0.03,-0.084);
+  } else if(kind==='cessna'){
+    fus(0.07,0.55,W); add(mkBox(0.13,0.012,1.0),N,0.08,0.085,0); add(mkBox(0.12,0.14,0.012),N,-0.47,0.09,0,0,0,-0.3); add(mkBox(0.09,0.01,0.3),W,-0.48,0.02,0);
+    add(mkBox(0.012,0.2,0.03),D,0.42,0,0); [0.1,-0.1].forEach(z=>add(new THREE.CylinderGeometry(0.004,0.004,0.14,6),D,0.1,-0.11,z,z>0?0.35:-0.35,0,0));
+    add(mkBox(0.55,0.015,0.005),T,0,0.0,0.07); add(mkBox(0.55,0.015,0.005),T,0,0.0,-0.07);
+  } else if(kind==='turboprop'){
+    fus(0.075,0.95,W); add(mkBox(0.15,0.012,1.15),N,0.1,0.08,0);
+    [0.26,-0.26].forEach(z=>{ add(new THREE.CylinderGeometry(0.035,0.03,0.22,12),N,0.16,0.05,z,0,0,Math.PI/2); add(mkBox(0.008,0.2,0.025),D,0.28,0.05,z); });
+    add(mkBox(0.14,0.22,0.012),N,-0.62,0.17,0,0,0,-0.25); add(mkBox(0.09,0.01,0.32),W,-0.66,0.28,0);
+    add(mkBox(0.75,0.018,0.006),T,0,0.0,0.077); add(mkBox(0.75,0.018,0.006),T,0,0.0,-0.077);
+  } else {   // helicóptero
+    add(new THREE.SphereGeometry(0.12,18,12),W,0.08,0,0).scale.set(1.4,1,0.95);
+    add(new THREE.SphereGeometry(0.085,14,10),mkStd(0x3c6e8f,0.2,0.4,{transparent:true,opacity:0.85}),0.2,0.02,0).scale.set(1,0.8,0.9);
+    add(new THREE.CylinderGeometry(0.025,0.04,0.55,10),W,-0.32,0.03,0,0,0,Math.PI/2); add(mkBox(0.1,0.12,0.01),N,-0.6,0.08,0);
+    add(new THREE.CylinderGeometry(0.012,0.012,0.08,8),D,0.06,0.15,0); add(mkBox(0.9,0.006,0.035),D,0.06,0.19,0,0,0.6,0); add(mkBox(0.9,0.006,0.035),D,0.06,0.19,0,0,-0.95,0);
+    [0.09,-0.09].forEach(z=>{ add(mkBox(0.42,0.012,0.014),D,0.08,-0.17,z); add(mkBox(0.012,0.07,0.012),D,0.0,-0.13,z); add(mkBox(0.012,0.07,0.012),D,0.18,-0.13,z); });
+    add(mkBox(0.3,0.03,0.006),T,0.05,0,0.112); add(mkBox(0.3,0.03,0.006),T,0.05,0,-0.112);
+  }
+  return g;
+}
+function buildKnowledgeCenter(){
+  const {x,z,r}=KC, grp=new THREE.Group(); grp.name='knowledgeCenter';
+  // Mostrador redondo con banda de luz turquesa
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1.02,48),mkStd(0x1d3a57,0.55,0.1)); base.position.set(x,0.51,z); grp.add(base);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(r+0.08,r+0.08,0.07,48),mkStd(0xe8eef3,0.35,0.05)); top.position.set(x,1.055,z); grp.add(top);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(r+0.01,r+0.01,0.06,48,1,true),mkMat(0x9ff0e8,{emissive:0x2fb8ad,emissiveIntensity:0.9})); band.position.set(x,0.86,z); grp.add(band);
+  // Tótem central con una pantalla a cada lado (puerta y check-in)
+  const tot=new THREE.Mesh(mkBox(1.9,2.3,0.34),mkStd(0x0d2034,0.5,0.25)); tot.position.set(x,2.2,z); grp.add(tot);
+  const st=_kcScreenTex();
+  [1,-1].forEach(sd=>{ const s=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.06),new THREE.MeshBasicMaterial({map:st,toneMapped:false}));
+    s.position.set(x,2.45,z+sd*0.175); if(sd<0) s.rotation.y=Math.PI; grp.add(s); });
+  // Cartel colgante de doble cara
+  const sy=5.4, sW=8.0, sH=2.0, stx=_kcSignTex();
+  const sb=new THREE.Mesh(mkBox(sW+0.2,sH+0.2,0.12),mkStd(0x0b1a2c,0.5,0.2)); sb.position.set(x,sy,z); grp.add(sb);
+  [1,-1].forEach(sd=>{ const p=new THREE.Mesh(new THREE.PlaneGeometry(sW,sH),new THREE.MeshBasicMaterial({map:stx,toneMapped:false}));
+    p.position.set(x,sy,z+sd*0.065); if(sd<0) p.rotation.y=Math.PI; grp.add(p); });
+  [-sW/2+0.5,sW/2-0.5].forEach(dx=>{ const c=new THREE.Mesh(mkBox(0.03,13-sy-sH/2,0.03),mkStd(0x9aa8b8,0.4,0.6)); c.position.set(x+dx,(13+sy+sH/2)/2,z); grp.add(c); });
+  // Luz suave en el piso (aditiva, sin luces)
+  const glow=new THREE.Mesh(new THREE.CircleGeometry(4.4,48),new THREE.MeshBasicMaterial({map:_ckTex(256,256,(c)=>{
+      const rg=c.createRadialGradient(128,128,40,128,128,128); rg.addColorStop(0,'rgba(78,205,196,0.30)'); rg.addColorStop(0.7,'rgba(78,205,196,0.10)'); rg.addColorStop(1,'rgba(78,205,196,0)');
+      c.fillStyle=rg; c.fillRect(0,0,256,256); }),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
+  glow.rotation.x=-Math.PI/2; glow.position.set(x,0.02,z); grp.add(glow);
+  // Exposición: cuatro maquetas sobre pedestales, con su plaqueta
+  const ex=[['jet','Reactor comercial',-4.4,z-2.4,0.5],['cessna','Aviación general',4.4,z-2.4,-0.5],['turboprop','Turbohélice',-4.4,z+2.6,2.6],['helo','Helicóptero',4.4,z+2.6,-2.6]];
+  ex.forEach(([k,label,px,pz,ry])=>{
+    const ped=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.5,1.0,24),mkStd(0x1d3a57,0.55,0.1)); ped.position.set(px,0.5,pz); grp.add(ped);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.46,0.04,24),mkMat(0x9ff0e8,{emissive:0x2fb8ad,emissiveIntensity:0.6})); cap.position.set(px,1.02,pz); grp.add(cap);
+    const m=_kcModel(k); m.scale.setScalar(1.7); m.position.set(px,1.72,pz); m.rotation.y=ry; grp.add(m);
+    const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.42,8),mkStd(0x9aa8b8,0.35,0.7)); rod.position.set(px,1.25,pz); grp.add(rod);
+    const pt=_ckTex(512,128,(c)=>{ c.fillStyle='#0d2034'; c.fillRect(0,0,512,128); c.fillStyle='#4ecdc4'; c.fillRect(0,0,10,128);
+      c.fillStyle='#fff'; c.textAlign='center'; c.font='bold 48px Arial'; c.fillText(label,266,80,470); });
+    const pl=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.2),new THREE.MeshBasicMaterial({map:pt,toneMapped:false}));
+    const a=Math.atan2(x-px,z-pz); pl.position.set(px+Math.sin(a)*0.47,0.82,pz+Math.cos(a)*0.47); pl.rotation.y=a; grp.add(pl);
+  });
+  scene.add(grp);
+  const mk=_markerSprite('✈️','Centro de Conocimiento Aeronáutico','#4ecdc4'); mk.position.set(x,3.85,z); grp.add(mk);
+  addInteractable({id:'conocimiento',x,z,radius:r+1.6,icon:'✈️',label:'Abrir el Centro de Conocimiento Aeronáutico',
+    root:grp,marker:mk,markerBaseY:3.85,onTrigger:openKnowledge});
+}
+// Pantalla de consulta (FASE 119: estructura; las fichas llegan en las fases siguientes)
+const KC_SECTIONS=[
+  {id:'reactores',ico:'✈️',title:'Reactores comerciales',short:'A320 · 737 · 777 · A380 · 747'},
+  {id:'ejecutivos',ico:'💼',title:'Jets ejecutivos',short:'Learjet 35 · Learjet 60 y otros'},
+  {id:'general',ico:'🛩️',title:'Aviación general',short:'Cessna 172 · 182 · Piper PA-28'},
+  {id:'turbohelices',ico:'🌀',title:'Turbohélices',short:'Twin Otter · ATR 42/72 · Caravan'},
+  {id:'helicopteros',ico:'🚁',title:'Helicópteros',short:'Bell 206 · Bell 407 y otros'},
+  {id:'regionales',ico:'🛬',title:'Regionales de pequeño porte',short:'Transporte regional de pasajeros'},
+  {id:'sensaciones',ico:'💓',title:'Sensaciones en el vuelo',short:'Qué se puede sentir y por qué'},
+  {id:'comparador',ico:'⚖️',title:'Comparador',short:'Dos aeronaves, lado a lado'}
+];
+function openKnowledge(){
+  const grid=document.getElementById('kc-grid');
+  if(grid&&!grid.children.length) KC_SECTIONS.forEach(s=>{ const b=document.createElement('button'); b.type='button'; b.className='ai-card kc-card'; b.dataset.kc=s.id; b.disabled=true;
+    b.setAttribute('aria-label',s.title+': próximamente');
+    const ic=document.createElement('span'); ic.className='ai-ico'; ic.textContent=s.ico;
+    const tt=document.createElement('span'); tt.className='ai-t'; tt.textContent=s.title;
+    const sh=document.createElement('span'); sh.className='ai-s'; sh.textContent=s.short;
+    const soon=document.createElement('span'); soon.className='kc-soon'; soon.textContent='Próximamente';
+    b.append(ic,tt,sh,soon); grid.appendChild(b); });
+  openUiModal('kc-modal');
+  logInteraction('conocimiento','ver');
+  setTimeout(()=>{ const c=document.getElementById('btn-close-kc'); if(c) c.focus(); },60);
+}
+function closeKnowledge(){ closeUiModal('kc-modal'); }
 function buildAeroInfoCenter(){
   // Frente del local (buildAeroInfoShop(-15.5,20): fachada en x≈-13.3), donde antes estaba la pausa de café
   const g=new THREE.Group(); g.name='aeroinfoSpot';

@@ -2046,6 +2046,14 @@ body.has-bag #bag-chip { display: block; }
 #aeroinfo-canvas.ai-canvas { position: static; z-index: auto; width: 100%; height: auto; max-height: 260px; border-radius: 14px; display: block; touch-action: auto; }
 .ai-points { text-align: left; margin: 14px 0 6px; padding-left: 20px; color: var(--mid); font-size: .95rem; line-height: 1.5; }
 .ai-points li { margin-bottom: 8px; }
+/* FASE 119: Centro de Conocimiento Aeronáutico */
+.kc-intro { color: var(--mid); font-size: .95rem; line-height: 1.5; margin: 0 auto 10px; max-width: 600px; }
+.kc-grid { grid-template-columns: repeat(4, 1fr); }
+.kc-card { position: relative; }
+.kc-card:disabled { cursor: default; opacity: .78; transform: none; }
+.kc-card:disabled:hover { border-color: #dbe6ef; transform: none; }
+.kc-soon { font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: #1f7a73; background: #e2f6f4; border-radius: 999px; padding: 2px 8px; margin-top: 4px; }
+@media (max-width: 640px) { .kc-grid { grid-template-columns: repeat(2, 1fr); } }
 /* FASE 111: tarjetas con secciones (alimentación) */
 .ai-points li.ai-sec { list-style: none; margin: 18px 0 6px -20px; font-family: var(--ff-display); font-size: 1.12rem; color: var(--deep); border-bottom: 2px solid #dbe6ef; padding-bottom: 4px; }
 .ai-points li.ai-sub { list-style: none; margin: 10px 0 4px -20px; font-weight: 700; color: var(--deep); }
