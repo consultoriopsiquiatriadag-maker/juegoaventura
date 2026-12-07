@@ -2084,6 +2084,10 @@ body.has-bag #bag-chip { display: block; }
 .kc-pend { color: #9a6a17; font-style: italic; }
 .kc-src { font-size: .78rem; color: var(--text-light); line-height: 1.5; margin: 10px 0 0; }
 /* FASE 128: comparador */
+/* FASE 129: el título recibe el foco al cambiar de vista (lector de pantalla), sin recuadro; en Modo Calma, sin saltos al pasar el mouse */
+.kc-view .kc-h:focus { outline: none; }
+body.calm-mode .kc-ac:hover, body.calm-mode .kc-ac:focus-visible, body.calm-mode .kc-card:hover { transform: none; }
+.kc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
 .kc-cmp-picks { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; margin: 6px 0 14px; }
 .kc-cmp-pick label { display: block; font-size: .8rem; font-weight: 700; color: var(--deep); margin-bottom: 4px; }
 .kc-cmp-sel { width: 100%; min-height: 44px; border-radius: 10px; border: 1.5px solid #dbe6ef; background: #fff; padding: 6px 10px; font-family: inherit; font-size: .92rem; color: var(--deep); }

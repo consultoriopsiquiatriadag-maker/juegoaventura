@@ -218,6 +218,16 @@ function init(){
 
   controls=new THREE.PointerLockControls(camera,renderer.domElement);
   scene.add(controls.getObject());
+  // FASE 129: el navegador sólo deja tomar el mouse tras un click o una tecla que cuente como
+  // gesto (Esc no cuenta). Antes, al cerrar una ventana con Esc, se pedía igual y aparecían
+  // errores en la consola. Ahora, sin gesto válido, se avisa que hay que hacer click.
+  controls.lock=function(){
+    if(navigator.userActivation&&!navigator.userActivation.isActive){
+      if(isGameActive&&!isPaused&&!uiModalOpen) showToast('🖱 Hacé click en la escena para mirar alrededor con el mouse.');
+      return;
+    }
+    try{ const p=this.domElement.requestPointerLock(); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
+  };
 
   // GLTF Loader
   if(typeof THREE.GLTFLoader !== 'undefined') gltfLoader=new THREE.GLTFLoader();
@@ -1916,7 +1926,7 @@ function setupInteractionUI(){
     else if(!document.getElementById('flight-setup').classList.contains('hidden')) closeUiModal('flight-setup');
     else if(!document.getElementById('care-modal').classList.contains('hidden')){ if(!document.getElementById('care-detail').classList.contains('hidden')) _careMenu(); else closeCare(); }
     else if(!document.getElementById('aeroinfo-modal').classList.contains('hidden')){ if(_ai.idx>=0) _aiShowList(); else closeAeroInfo(); }
-    else if(!document.getElementById('kc-modal').classList.contains('hidden')) closeKnowledge();   // FASE 119
+    else if(!document.getElementById('kc-modal').classList.contains('hidden')){ const kb=document.querySelector('#kc-view:not(.hidden) .kc-back'); if(kb) kb.click(); else closeKnowledge(); }   // FASE 119; FASE 129: Esc vuelve un nivel
     else if(!document.getElementById('sm-modal').classList.contains('hidden')) closeUiModal('sm-modal');
     else if(!document.getElementById('cafe-modal').classList.contains('hidden')){ clearTimeout(_cafeTimer); closeUiModal('cafe-modal'); }
     else if(!document.getElementById('mate-modal').classList.contains('hidden')){ clearTimeout(_mateTimer); closeUiModal('mate-modal'); }
@@ -7131,6 +7141,9 @@ function onKeyDown(e){
   // ESC con juego pausado → reanudar (el pointer lock ya se liberó; este ESC es el segundo)
   if(e.code==='Escape'&&isGameActive&&isPaused){ resumeGame(); return; }
   if(!isGameActive) return;
+  // FASE 129: con una ventana abierta, las teclas del juego no actúan. Antes Tab cambiaba la
+  // cámara (y no dejaba recorrer los botones con el teclado) y B, P o E abrían otra ventana encima.
+  if(uiModalOpen) return;
   if(_flight&&!isPaused&&!uiModalOpen){
     if(e.code==='KeyE'){ endFlight(false); return; }
     if(e.code==='KeyL'){ skipToLanding(); return; }
@@ -7143,7 +7156,7 @@ function onKeyDown(e){
     case 'KeyB': openBreathing();        break;
     case 'KeyP': openCare();             break;   // FASE 79: necesito una pausa
     case 'KeyE': if(!triggerInteraction()) openCurrentZonePanel(); break;
-    case 'Tab': e.preventDefault(); cycleCamMode(); break;   // FASE 75: tres cámaras
+    case 'Tab': if(isPaused) break; e.preventDefault(); cycleCamMode(); break;   // FASE 75: tres cámaras (en pausa, Tab recorre el menú)
   }
 }
 function releaseMovementKeys(){
@@ -10510,8 +10523,10 @@ function _kcOpenCmp(){
   const [wa,sa]=_kcCmpSelect('kc-cmp-a','Aeronave 1',_kcCmpSel.a), [wb,sb]=_kcCmpSelect('kc-cmp-b','Aeronave 2',_kcCmpSel.b);
   const sw=_kcEl('button','btn-ghost kc-cmp-swap','⇄'); sw.type='button'; sw.setAttribute('aria-label','Intercambiar las dos aeronaves');
   picks.append(wa,sw,wb); out.push(picks);
-  const box=_kcEl('div','kc-cmp'); box.setAttribute('aria-live','polite'); out.push(box);
-  const upd=()=>{ _kcCmpSel.a=sa.value; _kcCmpSel.b=sb.value; _kcCmpRender(box); logInteraction('conocimiento','cmp_'+sa.value+'_'+sb.value); };
+  const st=_kcEl('p','kc-sr'); st.setAttribute('role','status'); out.push(st);
+  const box=_kcEl('div','kc-cmp'); out.push(box);
+  const nm=id=>KC_AIRCRAFT.find(x=>x.id===id).name;
+  const upd=()=>{ _kcCmpSel.a=sa.value; _kcCmpSel.b=sb.value; _kcCmpRender(box); st.textContent='Comparando '+nm(sa.value)+' con '+nm(sb.value)+'.'; logInteraction('conocimiento','cmp_'+sa.value+'_'+sb.value); };
   sa.addEventListener('change',upd); sb.addEventListener('change',upd);
   sw.addEventListener('click',()=>{ const t=sa.value; sa.value=sb.value; sb.value=t; upd(); });
   _kcCmpRender(box);
@@ -10536,6 +10551,15 @@ function openKnowledge(){
   setTimeout(()=>{ const c=document.getElementById('btn-close-kc'); if(c) c.focus(); },60);
 }
 function closeKnowledge(){ closeUiModal('kc-modal'); }
+// FASE 129: el foco del teclado queda dentro de la ventana mientras está abierta
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Tab') return; const m=document.getElementById('kc-modal'); if(!m||m.classList.contains('hidden')) return;
+  const f=[...m.querySelectorAll('button,select,a[href],summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent!==null);
+  if(!f.length) return; const first=f[0], last=f[f.length-1];
+  if(!m.contains(document.activeElement)){ e.preventDefault(); first.focus(); }
+  else if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey&&document.activeElement===last){ e.preventDefault(); first.focus(); }
+});
 function buildAeroInfoCenter(){
   // Frente del local (buildAeroInfoShop(-15.5,20): fachada en x≈-13.3), donde antes estaba la pausa de café
   const g=new THREE.Group(); g.name='aeroinfoSpot';
