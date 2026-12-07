@@ -10467,15 +10467,66 @@ function _kcOpenSensCard(id){
   _kcShow(out);
   logInteraction('conocimiento','sens_'+c.id);
 }
+// FASE 128: Comparador de dos aeronaves (mismos datos verificados de las fichas)
+const _kcCmpSel={a:'A320',b:'AT72'};
+function _kcCmpSelect(id,label,val){
+  const w=_kcEl('div','kc-cmp-pick'); const l=_kcEl('label',null,label); l.htmlFor=id;
+  const sel=document.createElement('select'); sel.id=id; sel.className='kc-cmp-sel';
+  KC_SECTIONS.filter(s=>KC_CATS[s.id]).forEach(s=>{ const og=document.createElement('optgroup'); og.label=s.title;
+    KC_AIRCRAFT.filter(a=>a.cat===s.id).forEach(a=>{ const o=document.createElement('option'); o.value=a.id; o.textContent=a.name; if(a.id===val) o.selected=true; og.appendChild(o); });
+    sel.appendChild(og); });
+  w.append(l,sel); return [w,sel];
+}
+function _kcCmpRender(box){
+  const A=KC_AIRCRAFT.find(x=>x.id===_kcCmpSel.a), B=KC_AIRCRAFT.find(x=>x.id===_kcCmpSel.b);
+  box.replaceChildren();
+  const head=_kcEl('div','kc-cmp-row kc-cmp-head'); head.appendChild(_kcEl('span','kc-cmp-lab',''));
+  [A,B].forEach(a=>{ const c=_kcEl('div','kc-cmp-cell'); const cr=KC_CREDITS[a.id];
+    if(cr){ const im=document.createElement('img'); im.src=cr.src; im.alt='Foto de un '+a.name; c.appendChild(im); }
+    c.appendChild(_kcEl('strong',null,a.name));
+    const sec=KC_SECTIONS.find(s=>s.id===a.cat); c.appendChild(_kcEl('span','kc-cmp-cat',sec.ico+' '+sec.title));
+    const v=_kcEl('button','kc-back','Ver ficha →'); v.type='button'; v.addEventListener('click',()=>_kcOpenAc(a.id)); c.appendChild(v);
+    head.appendChild(c); });
+  box.appendChild(head);
+  KC_FIELDS.forEach(([k,lab])=>{ if(k==='modelo') return; const r=_kcEl('div','kc-cmp-row');
+    r.appendChild(_kcEl('span','kc-cmp-lab',lab));
+    [A,B].forEach(a=>{ const v=a.f[k]||KC_PEND; r.appendChild(_kcEl('span','kc-cmp-cell'+(v===KC_PEND?' kc-pend':''),v)); });
+    box.appendChild(r); });
+  // Lectura guiada: sólo diferencias que se deducen de los datos, sin juicios de seguridad
+  const notes=[], pa=/^Sí/.test(A.f.presu), pb=/^Sí/.test(B.f.presu);
+  if(pa!==pb){ const [P,N]=pa?[A,B]:[B,A]; notes.push('El '+P.name+' tiene cabina presurizada y el '+N.name+' no: en el '+N.name+' los oídos acompañan cada subida y bajada, y por eso vuela más bajo.'); }
+  if(A.cat!==B.cat){ const ca=KC_SECTIONS.find(s=>s.id===A.cat).title, cb=KC_SECTIONS.find(s=>s.id===B.cat).title;
+    notes.push('Son de categorías distintas ('+ca.toLowerCase()+' y '+cb.toLowerCase()+'): en cada una, «Lo que se siente en esta categoría» explica sonidos, vibraciones y sensaciones.'); }
+  if(A.id===B.id) notes.push('Elegiste la misma aeronave en los dos lados.');
+  if(notes.length){ const n=_kcEl('div','kc-sec'); n.appendChild(_kcEl('h4',null,'Para leer la comparación')); notes.forEach(t=>n.appendChild(_kcEl('p',null,t))); box.appendChild(n); }
+  box.appendChild(_kcEl('p','kc-src','La altitud habitual es orientativa; la máxima es el límite certificado. Un avión más grande o más chico no es más ni menos seguro: cambia cómo se siente el vuelo. Fuentes: las de cada ficha (EASA, FAA, EUROCONTROL).'));
+}
+function _kcOpenCmp(){
+  const sec=KC_SECTIONS.find(s=>s.id==='comparador');
+  const out=[_kcBack('Todas las categorías',()=>{ _kcShow(null); const c=document.querySelector('#kc-grid [data-kc="comparador"]'); if(c) c.focus(); }),
+    _kcEl('h3','kc-h',sec.ico+'  '+sec.title),
+    _kcEl('p','kc-p','Elegí dos aeronaves para verlas lado a lado: por ejemplo, el avión de tu próximo vuelo y uno que ya conozcas.')];
+  const picks=_kcEl('div','kc-cmp-picks');
+  const [wa,sa]=_kcCmpSelect('kc-cmp-a','Aeronave 1',_kcCmpSel.a), [wb,sb]=_kcCmpSelect('kc-cmp-b','Aeronave 2',_kcCmpSel.b);
+  const sw=_kcEl('button','btn-ghost kc-cmp-swap','⇄'); sw.type='button'; sw.setAttribute('aria-label','Intercambiar las dos aeronaves');
+  picks.append(wa,sw,wb); out.push(picks);
+  const box=_kcEl('div','kc-cmp'); box.setAttribute('aria-live','polite'); out.push(box);
+  const upd=()=>{ _kcCmpSel.a=sa.value; _kcCmpSel.b=sb.value; _kcCmpRender(box); logInteraction('conocimiento','cmp_'+sa.value+'_'+sb.value); };
+  sa.addEventListener('change',upd); sb.addEventListener('change',upd);
+  sw.addEventListener('click',()=>{ const t=sa.value; sa.value=sb.value; sb.value=t; upd(); });
+  _kcCmpRender(box);
+  _kcShow(out);
+  logInteraction('conocimiento','cat_comparador');
+}
 function openKnowledge(){
   const grid=document.getElementById('kc-grid');
   if(grid&&!grid.children.length) KC_SECTIONS.forEach(s=>{ const b=document.createElement('button'); b.type='button'; b.className='ai-card kc-card'; b.dataset.kc=s.id;
-    const ready=_kcHasData()&&(!!KC_CATS[s.id]||(s.id==='sensaciones'&&typeof KC_SENS!=='undefined'));
+    const ready=_kcHasData()&&(!!KC_CATS[s.id]||(s.id==='sensaciones'&&typeof KC_SENS!=='undefined')||s.id==='comparador');
     const ic=document.createElement('span'); ic.className='ai-ico'; ic.textContent=s.ico;
     const tt=document.createElement('span'); tt.className='ai-t'; tt.textContent=s.title;
     const sh=document.createElement('span'); sh.className='ai-s'; sh.textContent=s.short;
     b.append(ic,tt,sh);
-    if(ready){ b.setAttribute('aria-label',s.title+': '+s.short); b.addEventListener('click',()=>s.id==='sensaciones'?_kcOpenSens():_kcOpenCat(s.id)); }
+    if(ready){ b.setAttribute('aria-label',s.title+': '+s.short); b.addEventListener('click',()=>s.id==='sensaciones'?_kcOpenSens():s.id==='comparador'?_kcOpenCmp():_kcOpenCat(s.id)); }
     else { b.disabled=true; b.setAttribute('aria-label',s.title+': próximamente');
       const soon=document.createElement('span'); soon.className='kc-soon'; soon.textContent='Próximamente'; b.appendChild(soon); }
     grid.appendChild(b); });
