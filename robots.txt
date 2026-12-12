@@ -1,9 +1,12 @@
 # AeroCalma — Simulador terapéutico de aeropuerto
-# Consultorio Dr. Pedro Dagnino · Psiquiatría
+# Consultorio Dr. Pedro Nicolas Dagnino · Psiquiatría y Medicina Aeronáutica
 #
-# Este sitio es una herramienta clínica de uso interno.
-# Se desactiva la indexación para que el juego no aparezca
-# descontextualizado en buscadores.
+# FASE 130: el sitio se abre a buscadores para que AeroCalma
+# pueda encontrarse en Google.
 
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /herramientas/
+Disallow: /audios/
+
+Sitemap: https://aerocalma.netlify.app/sitemap.xml

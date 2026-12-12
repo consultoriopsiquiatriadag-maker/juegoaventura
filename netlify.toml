@@ -5,8 +5,7 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    # Evita que buscadores indexen el sitio (refuerza el meta noindex del HTML)
-    X-Robots-Tag = "noindex, nofollow"
+    # FASE 130: se quitó X-Robots-Tag noindex para que Google muestre el sitio
 
     # Seguridad básica
     X-Frame-Options = "SAMEORIGIN"
