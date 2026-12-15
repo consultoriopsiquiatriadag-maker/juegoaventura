@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "AeroCalma – Simulador para el miedo a volar",
+  "short_name": "AeroCalma",
+  "description": "Simulador de aeropuerto en 3D para acompañar a quienes sienten miedo a volar. Consultorio Dr. Pedro Nicolas Dagnino · Psiquiatría y Medicina Aeronáutica.",
+  "lang": "es-AR",
+  "dir": "ltr",
+  "start_url": "/?origen=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#1a2e42",
+  "theme_color": "#1a2e42",
+  "categories": ["health", "education", "medical"],
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

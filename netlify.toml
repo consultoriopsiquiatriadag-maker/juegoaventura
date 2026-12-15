@@ -30,6 +30,18 @@
   [headers.values]
     Cache-Control = "public, max-age=3600"
 
+# FASE 136: el service worker y el manifest siempre se revisan (sin caché larga)
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Content-Type = "application/manifest+json"
+
 # FASE 134: la dirección vieja de Netlify redirige al dominio propio
 [[redirects]]
   from = "https://aerocalma.netlify.app/*"
