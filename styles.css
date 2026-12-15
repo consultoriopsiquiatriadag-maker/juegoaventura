@@ -2190,3 +2190,6 @@ body.calm-mode .kc-ac:hover, body.calm-mode .kc-ac:focus-visible, body.calm-mode
 .menu-toggles .btn-calm-toggle { min-width: 0; padding: 4px 10px; font-size: .72rem; opacity: .85; }
 .btn-listen { font-size: .74rem; opacity: .8; margin-top: 8px; }
 @media (max-width: 600px) { #btn-start { font-size: 1.2rem; padding: 18px 40px; } }
+
+/* FASE 137: dentro de la app de Google Play no se muestra el aporte voluntario */
+.play-app #donation-modal { display: none !important; }

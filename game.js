@@ -2408,6 +2408,7 @@ function submitReview(e){
 
 // ── Tótem de aporte voluntario (Mercado Pago) ───────────────
 function buildDonationTotem(){
+  if(window.AERO_PLAY_APP) return;   // FASE 137: sin aporte dentro de la app de Google Play
   // FASE 56: en la sala de equipajes, al lado de la puerta de salida: es el
   // final del recorrido, cuando la persona ya vivió lo que AeroCalma ofrece.
   const spot={x:18.4,z:HALL.z1+1.1};
@@ -3208,6 +3209,7 @@ function openFlightSimModal(){
   logInteraction('simulador','ver');
 }
 function openDonationModal(){
+  if(window.AERO_PLAY_APP) return;   // FASE 137
   document.getElementById('donation-alias').textContent=MP_ALIAS;
   document.getElementById('donation-copied').classList.add('hidden');
   openUiModal('donation-modal');
@@ -9086,7 +9088,7 @@ function _collectBag(viaDesk){
   setTimeout(()=>{ const h=document.getElementById('bag-hud'); if(h&&_bh.state==='done') h.classList.add('hidden'); },6000);
   document.body.classList.add('has-bag');
   setTimeout(()=>{ if(_bh&&_bh.state==='done'&&isGameActive) showToast('🚪 Seguí hacia la Salida: con tu valija, la puerta se abre.'); },6500);
-  setTimeout(()=>{ if(_bh&&_bh.state==='done'&&isGameActive&&_inBagHall()&&!uiModalOpen) showToast('💙 Si AeroCalma te ayudó, junto a la salida podés hacer un aporte voluntario.'); },13000);
+  setTimeout(()=>{ if(!window.AERO_PLAY_APP&&_bh&&_bh.state==='done'&&isGameActive&&_inBagHall()&&!uiModalOpen) showToast('💙 Si AeroCalma te ayudó, junto a la salida podés hacer un aporte voluntario.'); },13000);
 }
 // ── FASE 55: Asistencia de equipaje (modal guiado) ──
 // Verifica la etiqueta contra el ticket. Si la valija todavía no salió,
