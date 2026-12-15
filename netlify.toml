@@ -22,3 +22,10 @@
   for = "/styles.css"
   [headers.values]
     Cache-Control = "public, max-age=3600"
+
+# FASE 134: la dirección vieja de Netlify redirige al dominio propio
+[[redirects]]
+  from = "https://aerocalma.netlify.app/*"
+  to = "https://aerocalma.com.ar/:splat"
+  status = 301
+  force = true
