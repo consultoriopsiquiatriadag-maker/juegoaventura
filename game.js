@@ -7583,7 +7583,7 @@ function generateShareText(){
   if(anxietyPre>=0)  txt+=`Ansiedad inicial: ${anxietyPre}/10\n`;
   if(anxietyPost>=0) txt+=`Ansiedad final:   ${anxietyPost}/10\n`;
   txt+=`\nZonas visitadas:\n${zonas}\n\n` +
-    `Consultorio Dr. Pedro Nicolas Dagnino – Psiquiatría y Medicina Aeronáutica\nhttps://aerocalma.netlify.app/`;
+    `Consultorio Dr. Pedro Nicolas Dagnino – Psiquiatría y Medicina Aeronáutica\nhttps://aerocalma.com.ar/`;
   return txt;
 }
 function shareWithTherapist(){
