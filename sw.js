@@ -6,7 +6,9 @@
 //  - Librerías externas con versión fija (three.js, fuentes): copia guardada.
 //  - Medición de visitas y demás servicios externos: no se tocan.
 // Al cambiar la estrategia o la lista de PRECACHE, subir VERSION.
-const VERSION = 'aerocalma-v1';
+// v2: se agregaron los CDN a connect-src del CSP (el SW no podía descargar three.js y la app
+// quedaba en 85%). Subir la versión también descarta copias de CDN guardadas con error.
+const VERSION = 'aerocalma-v2';
 const CACHE = VERSION;
 const PRECACHE = ['/offline.html', '/favicon.svg', '/favicon-192.png', '/icon-512.png'];
 const CDN_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
