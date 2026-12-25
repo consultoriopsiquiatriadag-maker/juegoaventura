@@ -255,7 +255,8 @@ function init(){
   _T('loadCabinCrew',()=>loadCabinCrew());
   _T('upgradeCrew',()=>upgradeCrew());     // FASE 90: TCP y pilotos (después de crear la tripulación de cabina)
   _T('optimizeSceneResources',()=>optimizeSceneResources()); // FASE 36: comparte materiales/geometrías y fusiona props fijos
-  _T('buildCabinPassengers',()=>buildCabinPassengers()); // FASE 138: pasajeros sentados y embarcando
+  _T('buildCabinPassengers',()=>buildCabinPassengers()); // FASE 138 pasajeros sentados y embarcando
+  _T('buildArrivalPax',()=>buildArrivalPax());   // FASE 139 pasajeros que bajan con vos y esperan la valija
   _T('collectMadrid',()=>_collectMadrid());   // FASE 105: Madrid oculto hasta que llegás
   _T('setupPostProcessing',()=>setupPostProcessing());
   _T('setupEvents',()=>setupEvents());
@@ -8311,10 +8312,7 @@ function _paxHeadMatrix(s,t){
 }
 
 // ── Embarque: manga → puerta → pasillo → asiento ──
-function _paxWalker(s,i){
-  const o=s.proto.opts, g=buildCharacter({...o});
-  _paxDress(g,o);
-  const kind=i%3;   // 0: valija con rueditas · 1: mochila · 2: sólo el bolso
+function _paxCarry(g,kind,i){   // 0: valija con rueditas · 1: mochila · 2: sólo el bolso
   if(kind===0){
     const bag=new THREE.Group(), col=[0x2f4a5e,0x7a3b3b,0x3b3a3a,0x8a8f96][i%4];
     const body=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.5,0.22),mkStd(col,0.5,0.05)); body.position.y=0.31; bag.add(body);
@@ -8326,6 +8324,11 @@ function _paxWalker(s,i){
     const col=[0x3d4f63,0x6b5544,0x2f5b52][i%3];
     const bp=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.42,0.16),mkStd(col,0.8,0)); bp.position.set(0,1.18,-0.22); g.add(bp);
   }
+}
+function _paxWalker(s,i){
+  const o=s.proto.opts, g=buildCharacter({...o});
+  _paxDress(g,o);
+  _paxCarry(g,i%3,i);
   g.scale.set(PAX_SCALE.adult[0],PAX_SCALE.adult[1],PAX_SCALE.adult[2]);
   g.visible=false; scene.add(g);
   const P=[[0,-22.3],[0,-24.6],[-4.3,-24.6],[-4.3,-33.6],[-2.72,-33.6],[-1.3,-33.6],[-0.15,-34.3],[0,-35.0],[0,s.z+0.42]];
@@ -9500,6 +9503,7 @@ function _bagDeskSuccess(){
 function closeBagDesk(){ clearInterval(_bdTimer); clearTimeout(_bdTimer); closeUiModal('bagdesk-modal'); }
 
 function _resetBaggageHall(){
+  _arrpReset();   // FASE 139
   const s=_bh; if(!s) return;
   s.bags.forEach(b=>scene.remove(b.g)); s.bags=[]; s.mine=null; s.spawned=0; s.state='idle'; s.t=0;
   s.entrada=false; s.voice=0; s.readyMine=false; s.mineSpawn=0;
@@ -9514,6 +9518,218 @@ function _bagHallBlock(pos){
     const qx=Math.max(b.cx-b.Ls/2,Math.min(b.cx+b.Ls/2,pos.x)), dx=pos.x-qx, dz=pos.z-b.cz, d=Math.hypot(dx,dz), R=b.rOut+0.42;
     if(d<R){ const k=d>1e-4?R/d:0; pos.x=qx+(d>1e-4?dx*k:0); pos.z=b.cz+(d>1e-4?dz*k:R); }
   });
+}
+
+// ─── FASE 139: DESEMBARQUE Y SALA DE EQUIPAJES ACOMPAÑADOS ────
+// Otros pasajeros del vuelo 3421 bajan con vos: algunos ya van adelante por la
+// manga y otros salen del avión detrás. Por el pasillo caminan (o se quedan
+// parados en la cinta caminadora), entran a la sala y esperan alrededor de la
+// cinta 2. Cuando salen las valijas, de a uno retiran la suya y se van por la
+// salida. Si venís atrás, se corren a un costado para dejarte pasar; si estás
+// adelante, esperan. Hasta que retirás tu valija siempre queda gente esperando.
+const ARRP={ list:[], active:[], queue:[], group:null, started:false, spots:[], spawnT:0, pickT:8, exitNear:false };
+const ARRP_LANE=-172.3, ARRP_EXIT=[[15,-191.4],[15,-196.6]];
+function _arrpMain(ride){
+  const P=[[-1.3,-128],[13.9,-128.35]];
+  if(ride) P.push([16.25,-130.6],[16.25,-157.2]); else P.push([14.0,-130.2],[14.0,-158.6]);
+  P.push([15,-160.6],[15,-164.2]);
+  return P;
+}
+// Lugares para esperar alrededor de la cinta 2 (sin pisar a quienes ya están)
+function _arrpSpots(){
+  const b=BELTS[1], h=b.Ls/2, ring={cx:b.cx,cz:b.cz,Ls:b.Ls,r:b.rOut+0.62};
+  const per=_beltPerim(ring), taken=((_bh&&_bh.people)||[]).map(p=>[p.position.x,p.position.z]), out=[];
+  for(let d=0.25;d<per;d+=0.45){
+    const q=_beltPoint(ring,d);
+    if(q.x<16.7) continue;                                         // el paso entre las cintas queda libre
+    if(taken.some(([x,z])=>Math.hypot(x-q.x,z-q.z)<0.95)) continue;
+    taken.push([q.x,q.z]);
+    const side=q.z>b.cz+0.4?0:(q.x>b.cx+h-0.1?1:2);                // 0 frente a la entrada · 1 este · 2 fondo
+    const qx=Math.max(b.cx-h,Math.min(b.cx+h,q.x));
+    out.push({x:q.x,z:q.z,side,ry:Math.atan2(qx-q.x,b.cz-q.z)});
+  }
+  // Repartidos: frente a la entrada, fondo y extremo este, alternando (del centro hacia afuera)
+  const bySide=[0,1,2].map(sd=>out.filter(o=>o.side===sd).sort((a,c)=>Math.abs(a.x-21.3)-Math.abs(c.x-21.3)));
+  const mix=[]; for(let i=0;mix.length<out.length;i++) [0,0,2,1].forEach(sd=>{ const o=bySide[sd].shift(); if(o) mix.push(o); });
+  return mix;
+}
+function _arrpToSpot(sp){
+  if(sp.side===0) return [[sp.x,ARRP_LANE],[sp.x,sp.z]];
+  if(sp.side===1) return [[27.3,ARRP_LANE],[27.3,sp.z],[sp.x,sp.z]];
+  return [[15.2,-168],[15.2,-180.9],[sp.x,-180.9],[sp.x,sp.z]];
+}
+function _arrpToExit(sp){
+  if(sp.side===0) return [[sp.x,ARRP_LANE],[15.2,ARRP_LANE],[15.2,-189.3],...ARRP_EXIT];
+  if(sp.side===1) return [[27.3,sp.z],[27.3,-181.6],[16.2,-189.3],...ARRP_EXIT];
+  return [[sp.x,-181.2],[16.2,-189.3],...ARRP_EXIT];
+}
+function buildArrivalPax(){
+  let seed=139; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
+  const n=isMobile?5:10;
+  ARRP.group=new THREE.Group(); ARRP.group.visible=false; scene.add(ARRP.group);   // oculto: Madrid lo maneja esta sección
+  for(let i=0;i<n;i++){
+    const kid=!isMobile&&i===4;                                    // una nena que viaja con su mamá (va detrás)
+    const o=_paxOpts(rnd,300+i,kid);
+    if(kid){ o.female=true; o.hairStyle='ponytail'; }
+    if(i===3){ o.female=true; o.extra='scarf'; }
+    const g=buildCharacter({...o,noBag:kid});
+    _paxDress(g,o);
+    const carry=kid?(i%2?1:2):[0,1,2,0,2,1,0,2,0,1][i];
+    if(!kid) _paxCarry(g,carry,i+7); else { const bp=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.3,0.12),mkStd(0xe0a3b8,0.8,0)); bp.position.set(0,1.12,-0.2); g.add(bp); }
+    const S=kid?PAX_SCALE.kid:PAX_SCALE.adult; g.scale.set(S[0],S[1],S[2]);
+    g.visible=false; ARRP.group.add(g);
+    ARRP.list.push({ g, kid, carry:kid?1:carry, ride:!kid&&i!==3&&i%3===1, pace:kid?1:0.92+rnd()*0.18,
+      latBase:(rnd()-0.5)*0.3, phase:rnd()*6.28, state:'idle', pts:[], seg:0, u:0, D:0, lat:0, ph:0, t:0, spot:null, bag:null, fixed:[] });
+  }
+}
+function _arrpSetPath(w,P){ w.pts=P.map(([x,z])=>new THREE.Vector2(x,z)); w.seg=0; w.u=0; }
+function _arrpAdvance(w,dist){
+  while(dist>0&&w.seg<w.pts.length-1){
+    const L=w.pts[w.seg].distanceTo(w.pts[w.seg+1]), rem=L-w.u;
+    if(dist<rem){ w.u+=dist; dist=0; } else { dist-=rem; w.seg++; w.u=0; }
+  }
+}
+function _arrpBase(w){
+  const i=Math.min(w.seg,w.pts.length-2), A=w.pts[i], B=w.pts[i+1], L=A.distanceTo(B)||1;
+  const hx=(B.x-A.x)/L, hz=(B.y-A.y)/L, u=w.seg>=w.pts.length-1?L:w.u;
+  return { x:A.x+hx*u, z:A.y+hz*u, hx, hz };
+}
+function _arrpShow(w){ const b=_arrpBase(w); w.g.position.set(b.x,0.07,b.z); w.g.rotation.y=Math.atan2(b.hx,b.hz); w.g.visible=true; }
+function _arrpStart(){
+  ARRP.started=true; ARRP.spots=_arrpSpots(); ARRP.pickT=calmMode?10:7; ARRP.spawnT=2.5;
+  const cam=camera.position, atDoor=cam.x<4&&Math.abs(cam.z-ARR.jetZ)<2;
+  const lim=calmMode?(isMobile?3:5):ARRP.list.length;
+  ARRP.active=ARRP.list.slice(0,Math.min(lim,ARRP.spots.length));
+  ARRP.active.forEach((w,i)=>{
+    w.spot=ARRP.spots[i]; w.lat=w.latBase; w.D=0; w.ph=0; w.t=0; w.follow=null;
+    const M=_arrpMain(w.ride); w.mainSegs=M.length-1;
+    _arrpSetPath(w,[...M,..._arrpToSpot(w.spot)]);
+  });
+  if(atDoor){
+    // Algunos ya van adelante por la manga; el resto sale del avión detrás tuyo
+    const nAhead=Math.ceil(ARRP.active.length*0.4), D0=[3.3,5.7,8.4,11.2,14.2];
+    ARRP.active.forEach((w,i)=>{ if(i<nAhead){ _arrpAdvance(w,D0[i]); w.D=D0[i]; w.state='walk'; _arrpShow(w); } });
+    ARRP.queue=ARRP.active.slice(nAhead);
+  } else {
+    // Llegaste por otro camino (menú): ya están esperando en la cinta
+    ARRP.active.forEach(w=>{ w.state='wait'; w.g.position.set(w.spot.x,0.07,w.spot.z); w.g.rotation.y=w.spot.ry; w.g.visible=true; });
+    ARRP.queue=[];
+  }
+}
+function _arrpReset(){
+  ARRP.list.forEach(w=>{
+    if(w.bag){ w.g.remove(w.bag.g); w.bag=null; }
+    w.fixed.forEach(c=>{ c.userData.isArm=true; c.rotation.set(0,0,0); }); w.fixed=[];
+    w.state='idle'; w.g.visible=false; w.follow=null;
+    const hg=w.g.userData.headGroup; if(hg) hg.rotation.set(0,0,0);
+  });
+  ARRP.active=[]; ARRP.queue=[]; ARRP.started=false; ARRP.exitNear=false;
+  if(ARRP.group) ARRP.group.visible=false;
+}
+// Retira su valija de la cinta 2
+function _arrpTryPick(){
+  const s=_bh; if(!s) return false;
+  const waiting=ARRP.active.filter(w=>w.state==='wait'&&!w.kid);
+  if(!_hasBag()&&waiting.length<=Math.ceil(ARRP.active.length*0.5)) return false;   // hasta que retirás la tuya, queda al menos la mitad
+  let best=null,bd=1.4;
+  waiting.forEach(w=>{ s.bags.forEach(bag=>{ if(bag.mine||bag.age<4) return;
+    const d=Math.hypot(bag.g.position.x-w.g.position.x,bag.g.position.z-w.g.position.z); if(d<bd){ bd=d; best=[w,bag]; } }); });
+  if(!best) return false;
+  const [w,bag]=best;
+  s.bags.splice(s.bags.indexOf(bag),1);
+  w.bag=bag; w.state='grab'; w.t=0; w.hand=w.carry===0?1:-1;      // con valija de mano, usa la otra mano
+  const kid=ARRP.active[ARRP.active.indexOf(w)+1];                // la nena se va con su mamá
+  if(kid&&kid.kid&&kid.state==='wait') kid.follow=w;
+  return true;
+}
+function _arrpAttachBag(w){
+  const bg=w.bag.g, S=w.g.scale, sd=w.hand;
+  w.g.add(bg);
+  bg.position.set(sd*0.42+0.15/S.x,0.33/S.y,-0.06); bg.rotation.set(0,0,Math.PI/2);
+  bg.scale.set(1/S.x,1/S.y,1/S.z);
+  w.g.children.forEach(c=>{ if(c.userData.isArm&&c.userData.side===sd){ c.userData.isArm=false; c.rotation.set(0.12,0,-sd*0.12); w.fixed.push(c); } });
+}
+function _arrpStep(w,delta,t,cam){
+  const g=w.g, hg=g.userData.headGroup;
+  if(w.state==='walk'||w.state==='leave'){
+    const b=_arrpBase(w);
+    const px=cam.x-b.x, pz=cam.z-b.z, along=px*b.hx+pz*b.hz, side=-px*b.hz+pz*b.hx;
+    const onBelt=w.ride&&w.state==='walk'&&w.seg===2;            // parado en la cinta caminadora
+    let spd=onBelt?0.9:(calmMode?0.9:1.12)*w.pace;
+    let latT=(w.state==='walk'&&w.seg<w.mainSegs)?w.latBase:0;
+    if(!onBelt&&along<0&&along>-3.2&&Math.abs(side)<1.3){ latT=(side>0?-1:1)*0.55; spd*=0.75; }   // venís atrás: se corre
+    if(!onBelt&&along>-0.5&&along<1.8&&Math.abs(side-latT)<0.62){                                 // estás adelante: te esquiva o espera
+      const lim=(w.state==='walk'&&w.seg===0)?0.6:0.9, alt=side+(side>0?-0.72:0.72);
+      if(Math.abs(alt)<=lim) latT=alt; else if(along>0) spd=0;
+    }
+    if(!onBelt&&along>0&&along<1.25&&Math.abs(side-w.lat)<0.55) spd=Math.min(spd,0.25);
+    if(w.state==='walk'&&w.seg<w.mainSegs) for(const o of ARRP.active){
+      if(o===w||o.state!=='walk'||!o.g.visible||o.seg>=o.mainSegs) continue;
+      const gap=o.D-w.D; if(gap>0&&gap<1.25&&Math.abs(o.lat-w.lat)<0.5) spd=Math.min(spd,Math.max(0,(gap-0.75)*2.2));
+    }
+    if(w.follow&&w.state==='leave'){ const f=w.follow.g.position, d=Math.hypot(f.x-g.position.x,f.z-g.position.z); if(d<1.0) spd=Math.min(spd,Math.max(0,(d-0.7)*3)); }
+    const step=spd*delta; _arrpAdvance(w,step); w.D+=step;
+    w.lat+=(latT-w.lat)*Math.min(1,delta*2.5);
+    const nb=_arrpBase(w), tx=nb.x-nb.hz*w.lat, tz=nb.z+nb.hx*w.lat, k=Math.min(1,delta*7);
+    g.position.x+=(tx-g.position.x)*k; g.position.z+=(tz-g.position.z)*k;
+    g.rotation.y=_lerpAngle(g.rotation.y,Math.atan2(nb.hx,nb.hz),Math.min(1,delta*5));
+    if(step>0.0005&&!onBelt){ w.ph+=step*4.2; _walkPose(g,w.ph,1); } else _relaxPose(g,0.85);
+    if(hg){ hg.rotation.y*=0.92; hg.rotation.x*=0.92; }
+    if(w.seg>=w.pts.length-1&&Math.hypot(tx-g.position.x,tz-g.position.z)<0.04){
+      if(w.state==='walk'){ w.state='wait'; w.t=0; }
+      else { w.state='gone'; g.visible=false; }
+    }
+  } else if(w.state==='wait'){
+    w.t+=delta;
+    g.rotation.y=_lerpAngle(g.rotation.y,w.spot.ry+Math.sin(t*0.21+w.phase)*0.12,Math.min(1,delta*2));
+    _relaxPose(g,0.9);
+    if(hg){ const a=calmMode?0.5:1;                                 // mira la cinta, a los costados, a la boca de salida
+      hg.rotation.y+=((Math.sin(t*0.33+w.phase*2)*0.42+Math.sin(t*0.11+w.phase)*0.2)*a-hg.rotation.y)*Math.min(1,delta*2);
+      hg.rotation.x+=((0.1+Math.sin(t*0.23+w.phase)*0.05)-hg.rotation.x)*Math.min(1,delta*2); }
+    if(w.follow&&w.follow.state==='leave'&&w.t>0.5){ w.state='leave'; _arrpSetPath(w,[[g.position.x,g.position.z],..._arrpToExit(w.spot)]); }
+  } else if(w.state==='grab'){                                      // se acerca, se inclina y toma la valija
+    w.t+=delta; const bp=w.bag.g.position;
+    if(!w.bag.held) g.rotation.y=_lerpAngle(g.rotation.y,Math.atan2(bp.x-g.position.x,bp.z-g.position.z),Math.min(1,delta*5));
+    const k=Math.sin(Math.min(1,w.t/1.3)*Math.PI);
+    g.children.forEach(c=>{ if(c.userData.isArm&&c.userData.side===w.hand){ c.rotation.x=-0.9*k; const j=_joint(c); if(j) j.rotation.x=-0.3*k; } });
+    if(w.t>0.65&&!w.bag.held){ w.bag.held=true; _arrpAttachBag(w); }
+    if(w.t>1.3){ w.state='leave'; w.t=0; _arrpSetPath(w,[[g.position.x,g.position.z],..._arrpToExit(w.spot)]); }
+  }
+}
+function updateArrivalPax(delta,t){
+  if(!ARRP.group) return;
+  const cam=camera.position;
+  if(!ARRP.started){ if(isGameActive&&cam.z<ARR.regionZ) _arrpStart(); else return; }
+  else if(cam.z>ARR.regionZ+8){ _arrpReset(); return; }              // volviste al inicio
+  ARRP.group.visible=cam.z<ARR.regionZ+2;
+  if(isPaused) return;
+  // Los que salen del avión detrás tuyo (cuando ya te alejaste de la puerta)
+  if(ARRP.queue.length){
+    ARRP.spawnT-=delta;
+    const d0=Math.hypot(cam.x+1.3,cam.z-ARR.jetZ);
+    const free=!ARRP.active.some(w=>w.g.visible&&w.state==='walk'&&w.D<1.3);
+    if(ARRP.spawnT<=0&&d0>2.2&&free){ const w=ARRP.queue.shift(); w.state='walk'; _arrpShow(w); ARRP.spawnT=calmMode?6.5:4.2; }
+    if(ARRP.queue.length&&ARRP.queue[0].kid) ARRP.spawnT=Math.min(ARRP.spawnT,0.9);   // la nena sale enseguida detrás de su mamá
+  }
+  // En la cinta: de a uno retiran su valija
+  const s=_bh;
+  if(s&&(s.state==='run'||s.state==='mine'||s.state==='done')){
+    ARRP.pickT-=delta;
+    if(ARRP.pickT<=0){ ARRP.pickT=_arrpTryPick()?(_hasBag()?4+Math.random()*3:(calmMode?15:11)+Math.random()*5):1.5; }
+  }
+  let exitNear=false;
+  ARRP.active.forEach(w=>{ if(w.state==='idle'||w.state==='gone') return; _arrpStep(w,delta,t,cam);
+    if(w.state==='leave'&&Math.hypot(w.g.position.x-HALL.doorX,w.g.position.z-HALL.z1)<3.4) exitNear=true; });
+  ARRP.exitNear=exitNear;
+}
+// No se atraviesa a quienes bajan con vos
+function _arrpCollide(pos){
+  if(!ARRP.started||pos.z>ARR.regionZ) return;
+  for(const w of ARRP.active){
+    if(!w.g.visible||w.state==='idle'||w.state==='gone') continue;
+    const dx=pos.x-w.g.position.x, dz=pos.z-w.g.position.z, d=Math.hypot(dx,dz)||0.001, R=w.kid?0.36:0.42;
+    if(d<R){ pos.x=w.g.position.x+dx/d*R; pos.z=w.g.position.z+dz/d*R; }
+  }
 }
 
 // ─── FASE 50: SALIDA Y HALL DE LLEGADAS ─────────────────────
@@ -9626,7 +9842,7 @@ function _hasBag(){ return !!(_bh&&_bh.state==='done'); }
 function updateExitHall(delta,t){
   if(!_ex||!_bh) return;
   const p=camera.position, near=Math.hypot(p.x-HALL.doorX,p.z-HALL.z1)<4;
-  const open=near&&_hasBag();
+  const open=(near&&_hasBag())||ARRP.exitNear;   // FASE 139: también se abre para quien sale con su valija
   (_bh.exitLeaves||[]).forEach(l=>{ const tx=l.userData.home+(open?l.userData.sd*1.5:0); l.position.x+=(tx-l.position.x)*Math.min(1,delta*3); });
   _ex.warnT=Math.max(0,_ex.warnT-delta);
   if(near&&!_hasBag()&&_ex.warnT<=0&&p.z<HALL.z1+2.2){ _ex.warnT=8; showToast('🧳 Primero retirá tu valija en la cinta 2. La salida te espera.'); }
@@ -11376,6 +11592,7 @@ function animate(){
     if(pos.z>=ARR.regionZ&&!_flight&&!_autoWalk&&!_deplaning) _clampAirside(pos,_px,_pz);   // FASE 70
     collidePlayerNPCs(pos,delta);   // FASE 94: no traspasar a las personas
     _paxCollide(pos);               // FASE 138: ni a quienes embarcan
+    _arrpCollide(pos);              // FASE 139: ni a quienes bajan con vos
     if(_flight) updateFlight(delta,t); // FASE 46: sentado en el 14C
     checkZones();
   }
@@ -11383,6 +11600,7 @@ function animate(){
     // Fase 9: parametrizar NPCs para calmMode - reduccion de velocidad y actividad
   updateNPCs(delta * (_care.open ? 0.08 : (calmMode ? 0.2 : 1.0)));
   updateGlbNPCs(delta);   // FASE 86
+  updateArrivalPax(delta,t);        // FASE 139
   updateCabinPassengers(delta,t);   // FASE 138   // FASE 79: casi quietos durante la pausa // calm=0.2x, normal=1x (mas lento que antes)
 
   // Ciclo sutil de luz ambiental -- simula variación de iluminación del aeropuerto
