@@ -9194,6 +9194,7 @@ function _clampArrivals(pos,delta){
   }
   if(pos.x>A.walkX0+0.1&&pos.x<A.walkX1-0.1&&pos.z<A.walkZ0&&pos.z>A.walkZ1) pos.z-=(calmMode?0.6:0.9)*delta;
   if(pos.z<HALL.z0) _bagHallBlock(pos);   // las cintas no se atraviesan
+  if(pos.z<HALL.z0) _wcBlock(pos);        // FASE 141: paredes del baño
   pos.y=PLAYER_HEIGHT;
 }
 function _inArrivals(){ return camera.position.z<ARR.regionZ; }
@@ -9504,8 +9505,71 @@ function buildBaggageHall(){
     const p=buildCharacter({skin:SKINS[(i*2)%SKINS.length],hair:HAIRS[(i+2)%HAIRS.length],top:TOPS[(i*5+2)%TOPS.length],pants:PANTS[(i*2)%PANTS.length],role:'civilian'});
     p.position.set(x,0.07,z); p.rotation.y=ry; scene.add(p); people.push(p);
   });
+  buildBagRestroom(B);   // FASE 141: baño en la sala de equipajes
   const it=addInteractable({id:'my-bag',x:9999,z:9999,radius:1.9,icon:'🧳',label:'Retirar tu valija',root:null,onTrigger:pickMyBag});
   _bh={ exitLeaves, state:'idle', t:0, leaves, carousels, belt:carousels[1], bags:[], spawned:0, mine:null, mineIdx:0, it, tipT:0, tipI:0, people, beep:0 };
+}
+
+// ─── FASE 141: BAÑO EN LA SALA DE EQUIPAJES ─────────────────
+// En la esquina suroeste (detrás de la cinta 1), con la entrada mirando a la
+// sala: mesada con dos lavabos y espejos, dos boxes y secador de manos. Abre la
+// misma pausa de regulación que el baño de Buenos Aires (agua fría, respiración).
+// Como el resto de Madrid: materiales sin iluminación y sin luces nuevas.
+const WC_M={ x0:0, x1:3.8, z0:-184.6, z1:-192, H:2.9, d0:-187.2, d1:-185.4 };
+const WC_BLOCKS=[ [0,3.8,-184.75,-184.45], [3.7,3.9,-192,-187.2], [3.7,3.9,-185.4,-184.45], [0,0.66,-188.95,-185.75], [0,3.3,-192,-190.3] ];
+function _wcBlock(pos){
+  const r=0.3;
+  WC_BLOCKS.forEach(([x0,x1,z0,z1])=>{
+    const a=x0-r, b=x1+r, c=z0-r, d=z1+r;
+    if(pos.x>a&&pos.x<b&&pos.z>c&&pos.z<d){
+      const m=[pos.x-a,b-pos.x,pos.z-c,d-pos.z], k=m.indexOf(Math.min(...m));
+      if(k===0) pos.x=a; else if(k===1) pos.x=b; else if(k===2) pos.z=c; else pos.z=d;
+    }
+  });
+}
+function buildBagRestroom(B){
+  const W=WC_M, cx=(W.x0+W.x1)/2, cz=(W.z0+W.z1)/2;
+  const tileT=_arrTex(256,256,(ctx)=>{ ctx.fillStyle='#c9d2d8'; ctx.fillRect(0,0,256,256);
+    for(let i=0;i<6;i++) for(let j=0;j<6;j++){ ctx.fillStyle='#eef2f4'; ctx.fillRect(i*42.7+2,j*42.7+2,38.7,38.7); } });
+  tileT.wrapS=tileT.wrapT=THREE.RepeatWrapping; tileT.repeat.set(3,2);
+  const floorT=_arrTex(256,256,(ctx)=>{ ctx.fillStyle='#8d9aa5'; ctx.fillRect(0,0,256,256);
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++){ ctx.fillStyle='#b7c3cc'; ctx.fillRect(i*64+2,j*64+2,60,60); } });
+  floorT.wrapS=floorT.wrapT=THREE.RepeatWrapping; floorT.repeat.set(3,6);
+  const inM=B(0xffffff,{map:tileT}), outM=B(0x9aa1a9), frontM=B(0x2c4a63), stone=B(0xf3f1ec), chrome=B(0xc5ccd2), white=B(0xffffff), partM=B(0x8fa7b8);
+  // Piso, techo y paredes (por dentro, azulejos; por fuera, el gris de la sala)
+  _arrBox(W.x0,W.x1,0.07,0.085,W.z1,W.z0,B(0xffffff,{map:floorT}));
+  _arrBox(W.x0,W.x1+0.1,W.H,W.H+0.12,W.z1,W.z0+0.1,B(0xeef1f3));
+  _arrBox(W.x0+0.02,W.x1-0.1,W.H-0.02,W.H,cz-1.9,cz-0.9,B(0xfbfcff)); _arrBox(W.x0+0.6,W.x1-0.6,W.H-0.02,W.H,cz+0.9,cz+1.9,B(0xfbfcff)); // paneles de luz
+  _arrBox(W.x0,W.x1,0,W.H,W.z0-0.06,W.z0,inM); _arrBox(W.x0,W.x1+0.1,0,W.H,W.z0,W.z0+0.1,outM);                 // pared norte
+  _arrBox(W.x0+0.01,W.x0+0.05,0,W.H,W.z1,W.z0,inM); _arrBox(W.x0,W.x1,0,W.H,W.z1+0.01,W.z1+0.05,inM);           // oeste y sur (de la sala)
+  _arrBox(W.x1-0.06,W.x1,0,W.H,W.z1,W.d0,inM); _arrBox(W.x1-0.06,W.x1,0,W.H,W.d1,W.z0,inM);                     // este por dentro
+  _arrBox(W.x1,W.x1+0.1,0,W.H,W.z1,W.d0,frontM); _arrBox(W.x1,W.x1+0.1,0,W.H,W.d1,W.z0+0.1,frontM);             // frente azul
+  _arrBox(W.x1-0.06,W.x1+0.1,2.3,W.H,W.d0,W.d1,frontM);                                                        // dintel
+  // Carteles: sobre la entrada y en la cara norte (se ve al entrar a la sala)
+  const pt=_pictoTex(); pt.encoding=THREE.sRGBEncoding;
+  _arrPanel(W.x1+0.11,2.6,(W.d0+W.d1)/2,1.6,0.62,pt,Math.PI/2);
+  _arrPanel(cx,2.35,W.z0+0.11,2.2,0.86,pt,0);
+  // Mesada con dos lavabos y espejos (pared oeste)
+  _arrBox(W.x0,W.x0+0.64,0.85,0.93,-188.9,-185.8,stone);
+  _arrBox(W.x0,W.x0+0.58,0.07,0.85,-188.85,-185.85,B(0x7b8a96));
+  [-186.6,-188.1].forEach(z=>{
+    const bowl=new THREE.Mesh(new THREE.SphereGeometry(0.2,16,10,0,Math.PI*2,0,Math.PI/2),white); bowl.scale.set(1,0.45,1.2); bowl.rotation.x=Math.PI; bowl.position.set(W.x0+0.36,0.99,z); scene.add(bowl);
+    _arrBox(W.x0+0.1,W.x0+0.14,0.93,1.15,z-0.02,z+0.02,chrome); _arrBox(W.x0+0.1,W.x0+0.26,1.12,1.15,z-0.015,z+0.015,chrome);   // grifo
+    _arrBox(W.x0+0.05,W.x0+0.08,1.3,2.35,z-0.5,z+0.5,chrome); _arrBox(W.x0+0.08,W.x0+0.09,1.35,2.3,z-0.45,z+0.45,B(0xcfdce4));   // espejo
+  });
+  _arrBox(W.x1-0.38,W.x1-0.12,1.1,1.45,W.z0-0.28,W.z0-0.06,chrome);                                           // secador de manos
+  // Dos boxes al fondo, con puerta y luz verde de "libre"
+  const doorM=B(0x6f8ea3), freeM=new THREE.MeshBasicMaterial({color:new THREE.Color(0.18,0.9,0.6)});
+  [[W.x0,1.62],[1.62,3.24]].forEach(([a,b])=>{
+    _arrBox(b-0.03,b+0.02,0.25,2.2,W.z1,-190.35,partM);                                                       // tabique
+    _arrBox(a+0.05,a+0.5,0.25,2.2,-190.38,-190.32,partM);                                                     // panel al lado de la puerta
+    _arrBox(a+0.52,b-0.04,0.27,2.18,-190.4,-190.34,doorM);                                                    // puerta
+    _arrBox(b-0.2,b-0.1,1.18,1.23,-190.43,-190.4,freeM);                                                     // indicador
+    const wc=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.16,0.4,14),white); wc.position.set((a+b)/2,0.27,W.z1+0.45); scene.add(wc);
+    _arrBox((a+b)/2-0.2,(a+b)/2+0.2,0.47,0.85,W.z1+0.06,W.z1+0.24,white);
+  });
+  addInteractable({id:'mad-restroom-sink',x:1.25,z:-187.35,radius:1.3,icon:'💧',label:'Pausa en el lavabo',root:null,onTrigger:openRestroomModal});
+  addInteractable({id:'mad-restroom-box',x:1.6,z:-189.7,radius:1.0,icon:'🚪',label:'Entrar a un box',root:null,onTrigger:openRestroomModal});
 }
 
 // ── Lógica de la sala ──
