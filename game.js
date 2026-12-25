@@ -255,7 +255,7 @@ function init(){
   _T('loadCabinCrew',()=>loadCabinCrew());
   _T('upgradeCrew',()=>upgradeCrew());     // FASE 90: TCP y pilotos (después de crear la tripulación de cabina)
   _T('optimizeSceneResources',()=>optimizeSceneResources()); // FASE 36: comparte materiales/geometrías y fusiona props fijos
-  _T('buildCabinPassengers',()=>buildCabinPassengers()); // FASE 138 pasajeros sentados y embarcando
+  _T('buildCabinPassengers',()=>_paxGlbLoad()); // FASE 138 pasajeros sentados y embarcando · F140: con los personajes nuevos (al cargar)
   _T('buildArrivalPax',()=>buildArrivalPax());   // FASE 139 pasajeros que bajan con vos y esperan la valija
   _T('collectMadrid',()=>_collectMadrid());   // FASE 105: Madrid oculto hasta que llegás
   _T('setupPostProcessing',()=>setupPostProcessing());
@@ -8231,16 +8231,193 @@ function _paxProto(o,posture,kid){
   return proto;
 }
 
+// ─── FASE 140: LOS PASAJEROS USAN LOS PERSONAJES NUEVOS (CON ESQUELETO) ───
+// Mismos modelos de Quaternius que el hall. Los sentados se "hornean" en su pose
+// (piernas dobladas, brazos según la postura, objetos en las manos) y se dibujan
+// por instancias, igual que antes: muchos pasajeros sin costo de animación.
+// La cabeza queda aparte para sus movimientos suaves. Quienes caminan usan el
+// modelo animado (caminar / quieto). Si los modelos no cargan, quedan los de antes.
+const PAXG_MODELS=['M_Casual_2','M_Casual_Hoodie','M_Suit','W_Casual','W_Formal','W_Suit'];
+const PAXG_HIP={y:0.5,z:-0.2};       // cadera respecto del piso de la cabina y del asiento
+let _paxGL=null;                       // modelos cargados (los usan también quienes caminan)
+function _getGlbRetry(m,tries=3){ return _getGlb(m).catch(e=>{ delete _glbCache[m]; if(tries<=1) throw e; return new Promise(r=>setTimeout(r,900)).then(()=>_getGlbRetry(m,tries-1)); }); }
+function _paxGlbCol(model,rnd,older){
+  const S=NPC_GLB_SLOTS[model], col={}, pick=a=>a[Math.floor(rnd()*a.length)];
+  (S.top||[]).forEach(n=>col[n]=pick(NPC_GLB_TOPS)); (S.pants||[]).forEach(n=>col[n]=pick(NPC_GLB_PANTS));
+  const sk=pick(SKINS); col.Skin=sk; col.Skin_Darker=sk;
+  const hr=older?pick([0x8d8d8d,0xbdbdbd,0x6e6a66,0xa9a49c]):pick(HAIRS); col.Hair=hr; col.Hair_Brown=hr; col.Hair_Blond=hr;
+  return col;
+}
+function _paxGlbRoot(gl,model,col,kid){
+  const root=THREE.SkeletonUtils.clone(gl.scene), own={};
+  root.traverse(o=>{ if(!o.isMesh) return;
+    const fix=m=>{ if(col[m.name]==null) return m; if(!own[m.name]){ own[m.name]=m.clone(); own[m.name].color.set(col[m.name]); } return own[m.name]; };
+    o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material); });
+  const S=NPC_GLB_SLOTS[model]; root.updateMatrixWorld(true);
+  const bb=new THREE.Box3().setFromObject(root), k=GLB_HEIGHT*(S.h||1)*(kid?0.66:1)/(bb.max.y-bb.min.y);
+  root.scale.setScalar(k); root.position.y=-bb.min.y*k;
+  const holder=new THREE.Group(); holder.add(root); holder.updateMatrixWorld(true);
+  return { holder, root, own:Object.values(own) };
+}
+// Caja de la cabeza (respecto del hueso Head), medida en la pose de reposo
+function _paxGlbHeadBox(holder,headBone){
+  holder.updateMatrixWorld(true);
+  const set=new Set(); headBone.traverse(o=>set.add(o));
+  const hp=new THREE.Vector3(); headBone.getWorldPosition(hp);
+  const box=new THREE.Box3(), v=new THREE.Vector3();
+  holder.traverse(o=>{ if(!o.isSkinnedMesh) return;
+    const P=o.geometry.attributes.position, SI=o.geometry.attributes.skinIndex, SW=o.geometry.attributes.skinWeight, B=o.skeleton.bones;
+    for(let i=0;i<P.count;i++){ let bw=-1,bi=0; for(let k=0;k<4;k++){ const w=_attrC(SW,i,k); if(w>bw){bw=w;bi=_attrC(SI,i,k);} }
+      if(set.has(B[bi])){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); box.expandByPoint(v); } } });
+  box.min.sub(hp); box.max.sub(hp); return box;
+}
+function _attrC(A,i,k){ const v=k===0?A.getX(i):k===1?A.getY(i):k===2?A.getZ(i):A.getW(i);
+  if(!A.normalized) return v; const a=A.array; return a instanceof Uint8Array?v/255:a instanceof Uint16Array?v/65535:v; }
+const _pd=new THREE.Vector3();
+function _paxGlbPose(G,posture){
+  _glbSit(G);
+  const arm=(sd,u,l)=>{ const out=sd==='L'?1:-1; _aimBone(G,'UpperArm'+sd,_pd.set(out*u[0],u[1],u[2])); _aimBone(G,'LowerArm'+sd,_pd.set(out*l[0],l[1],l[2])); };
+  const LAP=[[0.1,-0.93,0.36],[-0.32,-0.32,0.89]], REST=[[0.2,-0.96,0.14],[0.05,-0.16,1]];
+  const P={ lap:[LAP,LAP], sleep:[LAP,LAP], armrest:[REST,REST],
+    crossed:[[[0.1,-0.86,0.45],[-0.95,0.1,0.3]],[[0.1,-0.86,0.45],[-0.95,0.16,0.26]]],
+    phone:[LAP,[[0.12,-0.82,0.5],[-0.3,0.55,0.78]]],
+    book:[[[0.14,-0.82,0.5],[-0.42,0.42,0.8]],[[0.14,-0.82,0.5],[-0.42,0.42,0.8]]] };
+  P.tablet=P.book;
+  const q=P[posture]||P.lap; arm('L',...q[0]); arm('R',...q[1]);
+}
+function _paxGlbProps(G,holder,posture,o,hb){
+  holder.updateMatrixWorld(true);
+  const M=(geo,col,r=0.6)=>new THREE.Mesh(geo,mkStd(col,r,0));
+  const W=n=>{ const v=new THREE.Vector3(); G.root.getObjectByName(n).getWorldPosition(v); return v; };
+  const hp=W('Head'), c=new THREE.Vector3().addVectors(hb.min,hb.max).multiplyScalar(0.5).add(hp);
+  const hx=(hb.max.x-hb.min.x)/2, hy=(hb.max.y-hb.min.y)/2;
+  const place=(m,wp,head)=>{ holder.add(m); m.position.copy(holder.worldToLocal(wp.clone())); if(head) m.traverse(x=>x.userData.paxHead=true); return m; };
+  const face=c.clone().add(new THREE.Vector3(0,0,0.05));
+  if(posture==='phone'){
+    const w=W('WristR'), d=w.clone().sub(W('LowerArmR')).normalize(), ph=new THREE.Group();
+    ph.add(M(new THREE.BoxGeometry(0.08,0.16,0.012),0x1b1d22,0.4));
+    const sc=M(new THREE.BoxGeometry(0.068,0.14,0.004),0x6f9cc9,0.3); sc.position.z=0.008; ph.add(sc);
+    place(ph,w.addScaledVector(d,0.07)); ph.lookAt(face);
+  } else if(posture==='book'||posture==='tablet'){
+    const m=W('WristL').add(W('WristR')).multiplyScalar(0.5), it=new THREE.Group();
+    m.add(new THREE.Vector3(0,0.03,0.07));
+    if(posture==='book'){
+      const cov=[0x7a3b3b,0x2f5b52,0x3d4f63,0xc9a24a][o.seed%4];
+      [-1,1].forEach(sd=>{ const pg=M(new THREE.BoxGeometry(0.15,0.21,0.016),0xf4efe2,0.9); pg.position.set(sd*0.075,0,0.004); pg.rotation.y=-sd*0.22; it.add(pg);
+        const cv=M(new THREE.BoxGeometry(0.16,0.22,0.008),cov,0.7); cv.position.set(sd*0.08,0,-0.008); cv.rotation.y=-sd*0.22; it.add(cv); });
+    } else {
+      it.add(M(new THREE.BoxGeometry(0.26,0.18,0.012),0x1b1d22,0.4));
+      const sc=M(new THREE.BoxGeometry(0.24,0.16,0.004),0x7fb0d6,0.3); sc.position.z=0.008; it.add(sc);
+    }
+    place(it,m); it.lookAt(face);
+  }
+  if(posture==='sleep'&&o.seed%2===0){                                 // almohada de viaje
+    const pw=M(new THREE.TorusGeometry(hx*0.8,hx*0.28,6,14),o.extraCol,0.95); pw.rotation.x=Math.PI/2;
+    place(pw,new THREE.Vector3(c.x,hp.y+hb.min.y+hx*0.1,c.z-0.02));
+  }
+  if(o.headphones){
+    const hm=mkStd(o.seed%3?0x22252b:0xeeeeee,0.4,0.1);
+    const r=hx*0.98, cy=hp.y+hb.max.y-r*1.02, cz=c.z-0.01;              // arco apoyado en la coronilla
+    const band=new THREE.Mesh(new THREE.TorusGeometry(r,hx*0.08,6,18,Math.PI),hm);
+    place(band,new THREE.Vector3(c.x,cy,cz),true);
+    [-1,1].forEach(sd=>{ const cup=new THREE.Mesh(new THREE.CylinderGeometry(hx*0.3,hx*0.3,hx*0.22,12),hm); cup.rotation.z=Math.PI/2;
+      place(cup,new THREE.Vector3(c.x+sd*r,cy-hx*0.05,cz),true); });
+  }
+}
+// Hornea las mallas con esqueleto en la pose actual: cuerpo y cabeza (respecto de su pivote)
+function _paxGlbBake(holder,headBone){
+  holder.updateMatrixWorld(true);
+  const headSet=new Set(); headBone.traverse(o=>headSet.add(o));
+  const pv=new THREE.Vector3(); headBone.getWorldPosition(pv);
+  const parts=[{pos:[],nor:[],col:[],idx:[],n:0},{pos:[],nor:[],col:[],idx:[],n:0}];   // 0 cuerpo · 1 cabeza
+  const v=new THREE.Vector3(), nn=new THREE.Vector3(), M=new THREE.Matrix4(), T=new THREE.Matrix4(), nm=new THREE.Matrix3(), white=new THREE.Color(1,1,1);
+  holder.traverse(o=>{
+    if(!o.isMesh||!o.visible) return;
+    const mat=Array.isArray(o.material)?o.material[0]:o.material, cl=(mat&&mat.color)||white;
+    const geo=o.geometry, P=geo.attributes.position, N=geo.attributes.normal, cnt=P.count;
+    const wp=new Float32Array(cnt*3), wn=new Float32Array(cnt*3), hd=new Uint8Array(cnt);
+    if(o.isSkinnedMesh){
+      const sk=o.skeleton, SI=geo.attributes.skinIndex, SW=geo.attributes.skinWeight;
+      const bm=sk.bones.map((b,i)=>new THREE.Matrix4().multiplyMatrices(b.matrixWorld,sk.boneInverses[i]).elements);
+      const hb=sk.bones.map(b=>headSet.has(b));
+      const pre=new THREE.Matrix4().multiplyMatrices(o.matrixWorld,o.bindMatrixInverse), me=M.elements;
+      for(let i=0;i<cnt;i++){
+        me.fill(0); let bw=-1,best=0;
+        for(let k=0;k<4;k++){ const w=_attrC(SW,i,k); if(!w) continue; const bi=_attrC(SI,i,k), e=bm[bi]; for(let q=0;q<16;q++) me[q]+=e[q]*w; if(w>bw){bw=w;best=bi;} }
+        T.multiplyMatrices(pre,M).multiply(o.bindMatrix);
+        v.fromBufferAttribute(P,i).applyMatrix4(T); wp[i*3]=v.x; wp[i*3+1]=v.y; wp[i*3+2]=v.z;
+        nm.getNormalMatrix(T); nn.fromBufferAttribute(N,i).applyMatrix3(nm).normalize(); wn[i*3]=nn.x; wn[i*3+1]=nn.y; wn[i*3+2]=nn.z;
+        hd[i]=hb[best]?1:0;
+      }
+    } else {
+      const isH=o.userData.paxHead?1:0; nm.getNormalMatrix(o.matrixWorld);
+      for(let i=0;i<cnt;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); wp[i*3]=v.x; wp[i*3+1]=v.y; wp[i*3+2]=v.z;
+        if(N) nn.fromBufferAttribute(N,i).applyMatrix3(nm).normalize(); else nn.set(0,1,0); wn[i*3]=nn.x; wn[i*3+1]=nn.y; wn[i*3+2]=nn.z; hd[i]=isH; }
+    }
+    const idx=geo.index?geo.index.array:null, nt=(idx?idx.length:cnt)/3, remap=[new Int32Array(cnt).fill(-1),new Int32Array(cnt).fill(-1)];
+    for(let t=0;t<nt;t++){
+      const a=idx?idx[t*3]:t*3, b=idx?idx[t*3+1]:t*3+1, cc=idx?idx[t*3+2]:t*3+2;
+      const part=(hd[a]+hd[b]+hd[cc])>=2?1:0, Pt=parts[part], R=remap[part], ox=part?pv.x:0, oy=part?pv.y:0, oz=part?pv.z:0;
+      for(const vi of [a,b,cc]){
+        if(R[vi]<0){ R[vi]=Pt.n++; Pt.pos.push(wp[vi*3]-ox,wp[vi*3+1]-oy,wp[vi*3+2]-oz); Pt.nor.push(wn[vi*3],wn[vi*3+1],wn[vi*3+2]); Pt.col.push(cl.r,cl.g,cl.b); }
+        Pt.idx.push(R[vi]);
+      }
+    }
+  });
+  const mk=Pt=>{ const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(Pt.pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(Pt.nor,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(Pt.col,3));
+    g.setIndex(Pt.n>65535?new THREE.Uint32BufferAttribute(Pt.idx,1):new THREE.Uint16BufferAttribute(Pt.idx,1)); g.computeBoundingSphere(); return g; };
+  return { bodyGeo:mk(parts[0]), headGeo:mk(parts[1]), pivot:pv.clone() };
+}
+function _paxGlbProto(o,posture,kid){
+  const gl=_paxGL[o.glb.model], col={...o.glb.col};
+  if(posture==='sleep'){ const e=new THREE.Color(col.Skin).multiplyScalar(0.8).getHex(); col.Eye=e; }   // ojos cerrados
+  const {holder,root,own}=_paxGlbRoot(gl,o.glb.model,col,kid);
+  const G={root,head:root.getObjectByName('Head')}; _glbCaptureRest(G);
+  const hb=_paxGlbHeadBox(holder,G.head);
+  _paxGlbPose(G,posture); holder.updateMatrixWorld(true);
+  const a=new THREE.Vector3(), b=new THREE.Vector3(); G.bn.UpperLegL.getWorldPosition(a); G.bn.UpperLegR.getWorldPosition(b); a.add(b).multiplyScalar(0.5);
+  holder.position.set(-a.x,CABIN.floorY+PAXG_HIP.y*(kid?0.86:1)-a.y,PAXG_HIP.z-a.z); holder.updateMatrixWorld(true);
+  _paxGlbProps(G,holder,posture,o,hb);
+  const B=_paxGlbBake(holder,G.head);
+  holder.traverse(x=>{ if(x.isMesh&&!x.isSkinnedMesh){ x.geometry.dispose(); [].concat(x.material).forEach(m=>m.dispose()); } });
+  own.forEach(m=>m.dispose());
+  return { opts:o, posture, kid, pivot:B.pivot, bodyGeo:B.bodyGeo, headGeo:B.headGeo, n:0 };
+}
+// Opciones de un pasajero con modelo nuevo (y las de siempre, por si hiciera falta el muñeco)
+function _paxGlbOpts(rnd,idx,kid){
+  const o=_paxOpts(rnd,idx,kid);
+  const model=kid?(o.female?'W_Casual':'M_Casual_2'):PAXG_MODELS[Math.floor(rnd()*PAXG_MODELS.length)];
+  o.female=model[0]==='W'; o.glb={ model, col:_paxGlbCol(model,rnd,!kid&&rnd()<0.24) };
+  return o;
+}
+function _paxGlbLoad(){
+  if(!gltfLoader||!THREE.SkeletonUtils){ buildCabinPassengers(); return; }
+  Promise.all(PAXG_MODELS.map(m=>_getGlbRetry(m).then(gl=>[m,gl])))
+    .then(list=>{ _paxGL={}; list.forEach(([m,gl])=>_paxGL[m]=gl); buildCabinPassengers(); _arrpUpgrade(); })
+    .catch(e=>{ console.warn('[F140] modelos de pasajeros',e); _paxGL=null; buildCabinPassengers(); });
+}
+// Persona que camina con el modelo animado (mismos colores que su versión sentada)
+function _paxGlbWalker(g,o,i,kid){
+  if(!_paxGL||!o.glb) return false;
+  _attachGlbNPC(g,_paxGL[o.glb.model],o.glb.model,700+i,o.glb.col);
+  if(!g.userData.glb) return false;
+  g.scale.setScalar(kid?0.66:1);
+  return true;
+}
+
 function buildCabinPassengers(){
   const rows=_cabinRowsZ(); if(rows.length<14) return;
   let seed=138; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
-  const lite=isMobile, occ=lite?0.36:0.72;
+  const lite=isMobile, occ=lite?(_paxGL?0.3:0.36):0.72;   // F140: los modelos nuevos pesan más
   // 1) Modelos: aspecto + postura
   const POST=['lap','phone','book','sleep','armrest','tablet','lap','phone','crossed','sleep','lap','book','armrest','phone','sleep','lap','tablet','crossed','lap','phone','sleep','armrest'];
   const nAdults=lite?10:22;
-  for(let i=0;i<nAdults;i++){ const o=_paxOpts(rnd,i,false); o.headphones=POST[i]!=='phone'&&rnd()<0.28; PAX.protos.push(_paxProto(o,POST[i],false)); }
+  const G=!!_paxGL, mkOpts=G?_paxGlbOpts:_paxOpts, mkProto=G?_paxGlbProto:_paxProto;   // FASE 140
+  for(let i=0;i<nAdults;i++){ const o=mkOpts(rnd,i,false); o.headphones=POST[i]!=='phone'&&rnd()<0.28; PAX.protos.push(mkProto(o,POST[i],false)); }
   const kidPost=lite?['tablet']:['tablet','lap'];
-  kidPost.forEach((p,i)=>{ const o=_paxOpts(rnd,100+i,true); PAX.protos.push(_paxProto(o,p,true)); });
+  kidPost.forEach((p,i)=>{ const o=mkOpts(rnd,100+i,true); PAX.protos.push(mkProto(o,p,true)); });
   const adults=PAX.protos.filter(p=>!p.kid), kids=PAX.protos.filter(p=>p.kid);
   // 2) Asientos ocupados
   const seatAt={};
@@ -8318,11 +8495,11 @@ function _paxCarry(g,kind,i){   // 0: valija con rueditas · 1: mochila · 2: s�
     const body=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.5,0.22),mkStd(col,0.5,0.05)); body.position.y=0.31; bag.add(body);
     [-0.12,0.12].forEach(x=>{ const w=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.03,8),mkStd(0x111111,0.5,0)); w.rotation.z=Math.PI/2; w.position.set(x,0.03,-0.08); bag.add(w); });
     const hd=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.42,0.02),mkStd(0x9aa0a6,0.3,0.6)); hd.position.set(0,0.75,-0.08); bag.add(hd);
-    bag.position.set(-0.36,0,-0.42); bag.rotation.x=0.42; g.add(bag);
+    bag.position.set(-0.36,0,-0.42); bag.rotation.x=0.42; bag.userData.keep=true; g.add(bag);
     g.children.forEach(c=>{ if(c.userData.isArm&&c.userData.side<0){ c.userData.isArm=false; c.rotation.x=0.3; c.rotation.z=-0.08; } });   // la mano derecha tira de la valija
   } else if(kind===1){
     const col=[0x3d4f63,0x6b5544,0x2f5b52][i%3];
-    const bp=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.42,0.16),mkStd(col,0.8,0)); bp.position.set(0,1.18,-0.22); g.add(bp);
+    const bp=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.42,0.16),mkStd(col,0.8,0)); bp.position.set(0,1.18,-0.22); bp.userData.keep=true; g.add(bp);
   }
 }
 function _paxWalker(s,i){
@@ -8331,6 +8508,7 @@ function _paxWalker(s,i){
   _paxCarry(g,i%3,i);
   g.scale.set(PAX_SCALE.adult[0],PAX_SCALE.adult[1],PAX_SCALE.adult[2]);
   g.visible=false; scene.add(g);
+  if(_paxGlbWalker(g,o,i,false)) g.userData.glbPose=(G)=>{ if(g.userData.sitK>0.5) _glbSit(G); };   // FASE 140
   const P=[[0,-22.3],[0,-24.6],[-4.3,-24.6],[-4.3,-33.6],[-2.72,-33.6],[-1.3,-33.6],[-0.15,-34.3],[0,-35.0],[0,s.z+0.42]];
   return { g, s, path:P.map(([x,z])=>new THREE.Vector2(x,z)), seg:0, ph:0, state:'idle', t:0, active:false };
 }
@@ -8394,6 +8572,7 @@ function _paxStep(w,delta){
     w.t+=delta; const k=Math.min(1,w.t/1.1);
     g.position.x=w.x0+(s.x-w.x0)*_paxSmooth(k)*0.85;
     g.position.z=s.z+0.42-0.3*_paxSmooth(k);
+    g.userData.sitK=k;
     if(k<0.6){ w.ph+=delta*4; _walkPose(g,w.ph,0.6); } else { g.rotation.y=_lerpAngle(g.rotation.y,0,Math.min(1,delta*6)); g.position.y=CABIN.floorY-0.25*_paxSmooth((k-0.6)/0.4); }
     if(k>=1) _paxFinish(w);
   }
@@ -9569,18 +9748,29 @@ function buildArrivalPax(){
   ARRP.group=new THREE.Group(); ARRP.group.visible=false; scene.add(ARRP.group);   // oculto: Madrid lo maneja esta sección
   for(let i=0;i<n;i++){
     const kid=!isMobile&&i===4;                                    // una nena que viaja con su mamá (va detrás)
-    const o=_paxOpts(rnd,300+i,kid);
-    if(kid){ o.female=true; o.hairStyle='ponytail'; }
-    if(i===3){ o.female=true; o.extra='scarf'; }
+    const o=_paxGlbOpts(rnd,300+i,kid);   // FASE 140: también el modelo nuevo y sus colores
+    if(kid){ o.female=true; o.hairStyle='ponytail'; o.glb={model:'W_Casual',col:_paxGlbCol('W_Casual',rnd,false)}; }
+    if(i===3){ o.female=true; o.extra='scarf'; if(o.glb.model[0]!=='W') o.glb={model:'W_Formal',col:_paxGlbCol('W_Formal',rnd,false)}; }
     const g=buildCharacter({...o,noBag:kid});
     _paxDress(g,o);
     const carry=kid?(i%2?1:2):[0,1,2,0,2,1,0,2,0,1][i];
-    if(!kid) _paxCarry(g,carry,i+7); else { const bp=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.3,0.12),mkStd(0xe0a3b8,0.8,0)); bp.position.set(0,1.12,-0.2); g.add(bp); }
+    if(!kid) _paxCarry(g,carry,i+7); else { const bp=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.3,0.12),mkStd(0xe0a3b8,0.8,0)); bp.position.set(0,1.12,-0.2); bp.userData.keep=true; g.add(bp); }
     const S=kid?PAX_SCALE.kid:PAX_SCALE.adult; g.scale.set(S[0],S[1],S[2]);
     g.visible=false; ARRP.group.add(g);
-    ARRP.list.push({ g, kid, carry:kid?1:carry, ride:!kid&&i!==3&&i%3===1, pace:kid?1:0.92+rnd()*0.18,
+    ARRP.list.push({ g, o, kid, carry:kid?1:carry, ride:!kid&&i!==3&&i%3===1, pace:kid?1:0.92+rnd()*0.18,
       latBase:(rnd()-0.5)*0.3, phase:rnd()*6.28, state:'idle', pts:[], seg:0, u:0, D:0, lat:0, ph:0, t:0, spot:null, bag:null, fixed:[] });
   }
+}
+// FASE 140: cuando cargan los modelos nuevos, quienes bajan con vos los usan
+function _arrpUpgrade(){
+  ARRP.list.forEach((w,i)=>{
+    if(w.g.userData.glb||!_paxGlbWalker(w.g,w.o,50+i,w.kid)) return;
+    w.g.userData.glbPose=(G)=>{ const k=w.reachK||0; if(k<0.05) return;
+      const sd=w.hand<0?'R':'L', out=sd==='L'?1:-1; _aimBone(G,'UpperArm'+sd,_pd.set(out*0.15,-1+0.55*k,0.1+0.75*k)); };
+  });
+  // Las 4 personas que ya esperaban en la cinta 2 también pasan al modelo nuevo
+  ((_bh&&_bh.people)||[]).forEach((p,i)=>{ if(p.userData.glb) return; const m=PAXG_MODELS[(i*4+1)%PAXG_MODELS.length];
+    _attachGlbNPC(p,_paxGL[m],m,90+i); if(p.userData.glb) p.scale.setScalar(1); });
 }
 function _arrpSetPath(w,P){ w.pts=P.map(([x,z])=>new THREE.Vector2(x,z)); w.seg=0; w.u=0; }
 function _arrpAdvance(w,dist){
@@ -9674,6 +9864,7 @@ function _arrpStep(w,delta,t,cam){
     g.position.x+=(tx-g.position.x)*k; g.position.z+=(tz-g.position.z)*k;
     g.rotation.y=_lerpAngle(g.rotation.y,Math.atan2(nb.hx,nb.hz),Math.min(1,delta*5));
     if(step>0.0005&&!onBelt){ w.ph+=step*4.2; _walkPose(g,w.ph,1); } else _relaxPose(g,0.85);
+    g.userData.glbStill=onBelt;
     if(hg){ hg.rotation.y*=0.92; hg.rotation.x*=0.92; }
     if(w.seg>=w.pts.length-1&&Math.hypot(tx-g.position.x,tz-g.position.z)<0.04){
       if(w.state==='walk'){ w.state='wait'; w.t=0; }
@@ -9690,10 +9881,10 @@ function _arrpStep(w,delta,t,cam){
   } else if(w.state==='grab'){                                      // se acerca, se inclina y toma la valija
     w.t+=delta; const bp=w.bag.g.position;
     if(!w.bag.held) g.rotation.y=_lerpAngle(g.rotation.y,Math.atan2(bp.x-g.position.x,bp.z-g.position.z),Math.min(1,delta*5));
-    const k=Math.sin(Math.min(1,w.t/1.3)*Math.PI);
+    const k=Math.sin(Math.min(1,w.t/1.3)*Math.PI); w.reachK=k;
     g.children.forEach(c=>{ if(c.userData.isArm&&c.userData.side===w.hand){ c.rotation.x=-0.9*k; const j=_joint(c); if(j) j.rotation.x=-0.3*k; } });
     if(w.t>0.65&&!w.bag.held){ w.bag.held=true; _arrpAttachBag(w); }
-    if(w.t>1.3){ w.state='leave'; w.t=0; _arrpSetPath(w,[[g.position.x,g.position.z],..._arrpToExit(w.spot)]); }
+    if(w.t>1.3){ w.state='leave'; w.t=0; w.reachK=0; _arrpSetPath(w,[[g.position.x,g.position.z],..._arrpToExit(w.spot)]); }
   }
 }
 function updateArrivalPax(delta,t){
@@ -10313,7 +10504,7 @@ function updateGlbNPCs(delta){
     const G=n.userData.glb; if(!G||!n.visible) continue;
     n.getWorldPosition(_gw);                                          // FASE 90: posición real (algunos están dentro de otro grupo)
     const d=Math.hypot(_gw.x-G.last.x,_gw.z-G.last.z); G.last.copy(_gw);
-    const sp=delta>0&&d<2?d/delta:0; G.speed+=(sp-G.speed)*Math.min(1,delta*6);
+    const sp=delta>0&&d<2&&!n.userData.glbStill?d/delta:0; G.speed+=(sp-G.speed)*Math.min(1,delta*6);
     const kT=Math.min(1,G.speed/0.6); G.k+=(kT-G.k)*Math.min(1,delta*4);
     G.acc+=delta;
     // Sólo se anima si está cerca o a la vista (las de atrás o muy lejos esperan)
