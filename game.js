@@ -255,6 +255,7 @@ function init(){
   _T('loadCabinCrew',()=>loadCabinCrew());
   _T('upgradeCrew',()=>upgradeCrew());     // FASE 90: TCP y pilotos (después de crear la tripulación de cabina)
   _T('optimizeSceneResources',()=>optimizeSceneResources()); // FASE 36: comparte materiales/geometrías y fusiona props fijos
+  _T('buildCabinPassengers',()=>buildCabinPassengers()); // FASE 138: pasajeros sentados y embarcando
   _T('collectMadrid',()=>_collectMadrid());   // FASE 105: Madrid oculto hasta que llegás
   _T('setupPostProcessing',()=>setupPostProcessing());
   _T('setupEvents',()=>setupEvents());
@@ -5560,7 +5561,7 @@ function buildCharacter(opts){
     const col=new THREE.Mesh(new THREE.TorusGeometry(0.1,0.025,6,14),mkStd(rnd(4)<0.5?0xf2efe8:new THREE.Color(top).multiplyScalar(0.7).getHex(),0.8,0));
     col.rotation.x=Math.PI/2; col.position.set(0,1.5,0.005); col.scale.set(1,0.85,1); g.add(col);
     // Bandolera/mochila para algunos pasajeros
-    if(!opts.doctorOutfit&&rnd(5)<0.35){
+    if(!opts.doctorOutfit&&!opts.noBag&&rnd(5)<0.35){
       const strapM=mkStd([0x3b3a3a,0x6b4a2f,0x2f4a5e][Math.floor(rnd(6)*3)],0.7,0);
       const st=BX(0.05,0.62,0.02,strapM,0,1.2,0.142); st.rotation.z=0.62; g.add(st);
       const st2=BX(0.05,0.62,0.02,strapM,0,1.2,-0.142); st2.rotation.z=-0.62; g.add(st2);
@@ -8067,6 +8068,353 @@ function buildSeatSpot(){
     root:hit,onTrigger:openFlightSetup});   // FASE 80
 }
 
+// ══════════════════════════════════════════════════════════════
+// FASE 138: PASAJEROS EN LA CABINA Y EMBARCANDO
+// ══════════════════════════════════════════════════════════════
+// El vuelo se siente acompañado: personas sentadas en distintas filas, con
+// ropa, edades y posturas variadas (con las manos en el regazo, leyendo, con
+// el celular o la tableta, durmiendo, mirando por la ventanilla,
+// conversando) y movimientos mínimos y lentos de la cabeza.
+// Mientras estás en la sala de embarque, algunos pasajeros recorren la manga
+// con su equipaje, caminan por el pasillo y se sientan en su lugar.
+//  - Rendimiento: cada modelo (aspecto + postura) se arma una sola vez y se
+//    hornea en dos geometrías (cuerpo fijo y cabeza móvil) que se repiten con
+//    InstancedMesh: unas 50 llamadas de dibujo para toda la cabina.
+//  - Nunca se ocupan los asientos que la persona puede elegir (4C, 14A, 14C,
+//    24C) ni el del medio de esas filas: nadie queda pegado al avatar.
+//  - Durante el vuelo nadie está en el pasillo: al empezar, quien todavía
+//    caminaba ya aparece sentado.
+const PAX={ slots:[], protos:[], walkers:[], boardSlots:[], group:null,
+  started:false, closed:false, spawnT:1.5, spawned:0 };
+const _paxM=new THREE.Matrix4(), _paxQ=new THREE.Quaternion(), _paxE=new THREE.Euler(),
+      _paxP=new THREE.Vector3(), _paxOne=new THREE.Vector3(1,1,1), _paxZero=new THREE.Matrix4().makeScale(0,0,0);
+const _paxSmooth=x=>x*x*(3-2*x);
+let _paxMatV=null;
+function _paxMat(){ return _paxMatV||(_paxMatV=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.85,metalness:0})); }
+
+// Asientos que se dejan libres (los que se pueden elegir y el de al lado)
+function _paxReserved(row,col){
+  if(row===14&&(col==='A'||col==='B'||col==='C')) return true;
+  if((row===4||row===24)&&(col==='B'||col==='C')) return true;
+  return false;
+}
+
+// Aspecto: piel, pelo, ropa, edad y accesorios (semilla fija → siempre igual)
+function _paxOpts(rnd,idx,kid){
+  const pick=a=>a[Math.floor(rnd()*a.length)];
+  const female=rnd()<0.5, older=!kid&&rnd()<0.24;
+  const hair=older?pick([0x8d8d8d,0xbdbdbd,0x6e6a66,0xa9a49c]):pick(HAIRS);
+  const o={ role:'civilian', seed:2000+idx*53, female, skin:pick(SKINS), hair,
+    top:pick(TOPS), pants:pick(PANTS), shoes:pick([0x1a1a1a,0x3b2a1e,0xe9e6df,0x2b3440,0x6b4a2f]), glasses:false };
+  if(older){ o.hairStyle=female?pick(['bob','bun']):pick(['swept','bald','short']); o.glasses=rnd()<0.6; }
+  else if(!kid) o.glasses=rnd()<0.25;
+  if(!female&&!kid&&rnd()<0.3) o.stubble=new THREE.Color(hair).multiplyScalar(0.8).getHex();
+  if(female&&!kid&&rnd()<0.35) o.earrings=true;
+  if(kid){ o.hairStyle=female?'ponytail':'short'; o.top=pick([0xe8a3a3,0x9fc7e8,0xf2d27c,0xa8d5a2]); }
+  o.extra=kid?'':pick(['','','jacket','jacket','hoodie','scarf','vest']);
+  o.extraCol=pick([0x3d4f63,0x6b5544,0x7a3b3b,0x2f5b52,0x8a8f96,0xc9b48a,0x4a3f6b]);
+  return o;
+}
+// Prendas sobre el torso (también para quienes embarcan, así coinciden)
+function _paxDress(g,o){
+  const B=(w,h,d,col,x,y,z,rz=0,rx=0)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mkStd(col,0.85,0)); m.position.set(x,y,z); m.rotation.z=rz; m.rotation.x=rx; g.add(m); return m; };
+  const dark=new THREE.Color(o.top).multiplyScalar(0.72).getHex();
+  if(o.extra==='jacket'){                                     // saco abierto sobre camisa
+    B(0.13,0.36,0.02,0xf1eee6,0,1.29,0.142);
+    [-1,1].forEach(sd=>B(0.07,0.42,0.022,dark,sd*0.1,1.27,0.146,sd*-0.2));
+  } else if(o.extra==='hoodie'){                              // buzo con capucha
+    const hood=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.055,6,14),mkStd(dark,0.9,0));
+    hood.position.set(0,1.49,-0.06); hood.rotation.x=Math.PI/2.3; g.add(hood);
+    [-1,1].forEach(sd=>B(0.012,0.16,0.012,0xeeeeee,sd*0.045,1.36,0.15));
+  } else if(o.extra==='scarf'){                               // bufanda
+    const sc=new THREE.Mesh(new THREE.TorusGeometry(0.11,0.042,6,14),mkStd(o.extraCol,0.95,0));
+    sc.position.set(0,1.5,0.01); sc.rotation.x=Math.PI/2; sc.scale.set(1,0.9,1); g.add(sc);
+    B(0.08,0.24,0.03,o.extraCol,-0.07,1.34,0.15,0.08);
+  } else if(o.extra==='vest'){                                // chaleco inflable
+    [-1,1].forEach(sd=>B(0.17,0.42,0.035,o.extraCol,sd*0.09,1.22,0.135));
+  }
+}
+// Posturas sentadas (brazos y objetos en las manos). Lado -1 = mano derecha.
+function _paxArms(g,f){ g.children.forEach(c=>{ if(c.userData.isArm) f(c,c.userData.side,_joint(c)); }); }
+function _paxHand(j,mesh,x,y,z,rx){ mesh.position.set(x,y,z); if(rx) mesh.rotation.x=rx; j.add(mesh); }
+function _paxPosture(g,posture,o){
+  const M=(geo,col,r=0.6)=>new THREE.Mesh(geo,mkStd(col,r,0));
+  const lap=(c,s,j)=>{ c.rotation.x=-0.42; c.rotation.z=-s*0.17; if(j) j.rotation.x=-1.05; };
+  if(posture==='armrest') _paxArms(g,(c,s,j)=>{ c.rotation.x=-0.2; c.rotation.z=s*0.1; if(j) j.rotation.x=-1.3; });
+  else if(posture==='crossed') _paxArms(g,(c,s,j)=>{ c.rotation.x=-0.5; c.rotation.z=-s*0.42; if(j) j.rotation.x=-1.85; });
+  else if(posture==='phone') _paxArms(g,(c,s,j)=>{
+    if(s<0){ c.rotation.x=-0.42; c.rotation.z=-s*0.3; if(j){ j.rotation.x=-1.6;
+      const ph=new THREE.Group(); ph.add(M(new THREE.BoxGeometry(0.075,0.15,0.012),0x1b1d22,0.4));
+      const sc=M(new THREE.BoxGeometry(0.064,0.13,0.004),0x6f9cc9,0.3); sc.position.z=0.008; ph.add(sc);
+      _paxHand(j,ph,0.01,-0.42,0.05); } }
+    else lap(c,s,j);
+  });
+  else if(posture==='book'||posture==='tablet') _paxArms(g,(c,s,j)=>{
+    c.rotation.x=-0.38; c.rotation.z=-s*0.32; if(j) j.rotation.x=-1.62;
+    if(s<0&&j){
+      const it=new THREE.Group();
+      if(posture==='book'){
+        const cov=[0x7a3b3b,0x2f5b52,0x3d4f63,0xc9a24a][o.seed%4];
+        [-1,1].forEach(sd=>{ const p=M(new THREE.BoxGeometry(0.14,0.2,0.016),0xf4efe2,0.9); p.position.set(sd*0.07,0,0.004); p.rotation.y=-sd*0.22; it.add(p);
+          const cv=M(new THREE.BoxGeometry(0.15,0.21,0.008),cov,0.7); cv.position.set(sd*0.075,0,-0.008); cv.rotation.y=-sd*0.22; it.add(cv); });
+      } else {
+        it.add(M(new THREE.BoxGeometry(0.24,0.17,0.012),0x1b1d22,0.4));
+        const sc=M(new THREE.BoxGeometry(0.22,0.15,0.004),0x7fb0d6,0.3); sc.position.z=0.008; it.add(sc);
+      }
+      it.scale.setScalar(1.25); _paxHand(j,it,0.14,-0.4,0.07,-0.5);   // inclinado hacia la cara
+    }
+  });
+  else _paxArms(g,lap);   // 'lap' y 'sleep'
+  if(posture==='sleep'){
+    const hg=g.userData.headGroup, sk=mkStd(new THREE.Color(o.skin).multiplyScalar(0.93).getHex(),0.7,0);
+    [-0.075,0.075].forEach(ex=>{ const l=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.045,0.03),sk); l.position.set(ex,0.022,0.188); hg.add(l); });   // ojos cerrados
+    if(o.seed%2===0){ const pw=new THREE.Mesh(new THREE.TorusGeometry(0.13,0.055,6,14),mkStd(o.extraCol,0.95,0)); pw.position.set(0,1.52,-0.02); pw.rotation.x=Math.PI/2; g.add(pw); }   // almohada de viaje
+  }
+  if(o.headphones){
+    const hg=g.userData.headGroup, hm=mkStd(o.seed%3?0x22252b:0xeeeeee,0.4,0.1);
+    const band=new THREE.Mesh(new THREE.TorusGeometry(0.218,0.016,6,18,Math.PI),hm); band.position.set(0,0.03,0); hg.add(band);
+    [-1,1].forEach(sd=>{ const cup=new THREE.Mesh(new THREE.CylinderGeometry(0.062,0.062,0.045,12),hm); cup.rotation.z=Math.PI/2; cup.position.set(sd*0.218,-0.01,0); hg.add(cup); });
+  }
+}
+// Sentado: muslos hacia adelante y apenas hacia abajo, piernas casi verticales
+function _paxSit(g,lean){
+  g.children.forEach(c=>{
+    if(!c.userData.isLeg) return;
+    c.rotation.x=-Math.PI/2+0.3-lean; c.rotation.z=c.userData.side*0.05;
+    const j=_joint(c); if(j) j.rotation.x=Math.PI/2-0.3-0.12;
+  });
+}
+// Hornea mallas en una sola geometría con color por vértice
+function _paxBake(meshes,pre){
+  const pos=[],nor=[],col=[], v=new THREE.Vector3(), n=new THREE.Vector3(), nm=new THREE.Matrix3(), m=new THREE.Matrix4(), w=new THREE.Color(1,1,1);
+  meshes.forEach(o=>{
+    const mat=o.material; if(!mat||Array.isArray(mat)||(mat.transparent&&mat.opacity<0.6)) return;
+    let g=o.geometry; if(!g||!g.attributes.position) return;
+    if(g.index) g=g.toNonIndexed();
+    m.multiplyMatrices(pre,o.matrixWorld); nm.getNormalMatrix(m);
+    const P=g.attributes.position, N=g.attributes.normal, C=(mat.vertexColors&&g.attributes.color)?g.attributes.color:null, b=mat.color||w;
+    for(let i=0;i<P.count;i++){
+      v.fromBufferAttribute(P,i).applyMatrix4(m); pos.push(v.x,v.y,v.z);
+      if(N){ n.fromBufferAttribute(N,i).applyMatrix3(nm).normalize(); nor.push(n.x,n.y,n.z); } else nor.push(0,1,0);
+      if(C) col.push(C.getX(i)*b.r,C.getY(i)*b.g,C.getZ(i)*b.b); else col.push(b.r,b.g,b.b);
+    }
+    if(g!==o.geometry) g.dispose();
+  });
+  const out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  out.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  out.computeBoundingSphere();
+  return out;
+}
+function _paxDispose(root){
+  root.traverse(o=>{ if(!o.isMesh) return; o.geometry.dispose(); [].concat(o.material).forEach(m=>{ if(m&&!(m.userData&&m.userData.vcShared)) m.dispose(); }); });
+}
+// Proporciones para que entren en asientos de 50 cm
+const PAX_SCALE={adult:[0.78,0.95,0.9], kid:[0.64,0.68,0.66]};
+function _paxProto(o,posture,kid){
+  const g=buildCharacter({...o,noBag:true});
+  _paxDress(g,o); _paxPosture(g,posture,o);
+  const lean=-0.1, S=kid?PAX_SCALE.kid:PAX_SCALE.adult, hipY=CABIN.floorY+0.56;
+  _paxSit(g,lean);
+  const pivot=new THREE.Group(); pivot.position.set(0,hipY,0.05); pivot.rotation.x=lean;
+  g.scale.set(S[0],S[1],S[2]); g.position.set(0,-0.85*S[1],0); pivot.add(g);
+  pivot.updateMatrixWorld(true);
+  const hg=g.userData.headGroup, headSet=new Set(); hg.traverse(x=>headSet.add(x));
+  const body=[], head=[]; pivot.traverse(x=>{ if(x.isMesh) (headSet.has(x)?head:body).push(x); });
+  const pv=hg.localToWorld(new THREE.Vector3(0,-0.17,-0.02));
+  const proto={ opts:o, posture, kid, pivot:pv,
+    bodyGeo:_paxBake(body,new THREE.Matrix4()),
+    headGeo:_paxBake(head,new THREE.Matrix4().makeTranslation(-pv.x,-pv.y,-pv.z)), n:0 };
+  _paxDispose(pivot);
+  return proto;
+}
+
+function buildCabinPassengers(){
+  const rows=_cabinRowsZ(); if(rows.length<14) return;
+  let seed=138; const rnd=()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
+  const lite=isMobile, occ=lite?0.36:0.72;
+  // 1) Modelos: aspecto + postura
+  const POST=['lap','phone','book','sleep','armrest','tablet','lap','phone','crossed','sleep','lap','book','armrest','phone','sleep','lap','tablet','crossed','lap','phone','sleep','armrest'];
+  const nAdults=lite?10:22;
+  for(let i=0;i<nAdults;i++){ const o=_paxOpts(rnd,i,false); o.headphones=POST[i]!=='phone'&&rnd()<0.28; PAX.protos.push(_paxProto(o,POST[i],false)); }
+  const kidPost=lite?['tablet']:['tablet','lap'];
+  kidPost.forEach((p,i)=>{ const o=_paxOpts(rnd,100+i,true); PAX.protos.push(_paxProto(o,p,true)); });
+  const adults=PAX.protos.filter(p=>!p.kid), kids=PAX.protos.filter(p=>p.kid);
+  // 2) Asientos ocupados
+  const seatAt={};
+  rows.forEach((zr,ri)=>{ const row=ri+1;
+    [-1,1].forEach(sd=>{ for(let k=0;k<3;k++){
+      const col=sd<0?'CBA'[k]:'DEF'[k];
+      if(_paxReserved(row,col)||rnd()>occ) continue;
+      const s={row,col,k,sd,x:CABIN.x+sd*(CABIN.aisleHalf+CABIN.seatW*(k+0.5)),z:zr,hidden:false};
+      PAX.slots.push(s); seatAt[row+col]=s;
+    }});
+  });
+  // 3) Un modelo por asiento, distinto del vecino y del de adelante
+  const prevOf=s=>[seatAt[s.row+(s.sd<0?'CBA':'DEF')[s.k-1]], seatAt[(s.row-1)+s.col]];
+  let kidsLeft=kids.length?(lite?1:3):0;
+  PAX.slots.forEach(s=>{
+    const near=prevOf(s).filter(Boolean).map(x=>x.proto);
+    const adultNext=near[0]&&!near[0].kid;
+    let p=null;
+    if(kidsLeft>0&&s.k>0&&adultNext&&s.row>3&&rnd()<0.25){ p=kids[Math.floor(rnd()*kids.length)]; kidsLeft--; }
+    for(let tries=0;!p||(near.includes(p)&&tries<6);tries++) p=adults[Math.floor(rnd()*adults.length)];
+    s.proto=p; s.i=p.n++;
+  });
+  // 4) Cómo se mueve cada cabeza
+  PAX.slots.forEach(s=>{
+    const P=s.proto.posture, h={yaw:0,pitch:0,roll:0,ph:rnd()*Math.PI*2,dir:0,type:'idle'};
+    if(P==='phone'||P==='book'||P==='tablet'){ h.type='read'; h.pitch=0.34; }
+    else if(P==='sleep'){ h.type='sleep'; h.pitch=0.14; h.roll=(rnd()<0.5?-1:1)*0.24; }
+    else {
+      const side=s.sd<0?'CBA':'DEF', inN=seatAt[s.row+side[s.k+1]], outN=seatAt[s.row+side[s.k-1]];
+      if(s.k===2&&rnd()<0.6){ h.type='window'; h.dir=s.sd; }
+      else if((inN||outN)&&rnd()<0.4){ h.type='chat'; h.dir=inN?s.sd:-s.sd; }
+    }
+    s.head=h;
+  });
+  // 5) Quienes embarcan: filas 2 a 12 (adelante de tu asiento), sin chicos
+  const cand=PAX.slots.filter(s=>s.row>=2&&s.row<=12&&!s.proto.kid);
+  const nBoard=Math.min(cand.length,lite?4:8);
+  for(let i=0;i<nBoard;i++){ const s=cand[Math.floor((i+0.5)*cand.length/nBoard)]; s.hidden=true; s.board=true; PAX.boardSlots.push(s); }
+  PAX.boardSlots.sort((a,b)=>a.row-b.row);   // primero los de adelante
+  // 6) Instancias
+  PAX.group=new THREE.Group(); PAX.group.name='cabinPassengers'; PAX.group.visible=false; scene.add(PAX.group);
+  PAX.protos.forEach(p=>{
+    if(!p.n){ p.bodyGeo.dispose(); p.headGeo.dispose(); return; }
+    const mk=geo=>{ const im=new THREE.InstancedMesh(geo,_paxMat(),p.n); im.frustumCulled=false; im.castShadow=false; im.receiveShadow=false; PAX.group.add(im); return im; };
+    p.body=mk(p.bodyGeo); p.head=mk(p.headGeo);
+  });
+  PAX.slots.forEach(s=>_paxPlace(s));
+  PAX.protos.forEach(p=>{ if(p.body){ p.body.instanceMatrix.needsUpdate=true; p.head.instanceMatrix.needsUpdate=true; } });
+  // 7) Personas que embarcan (armadas de antemano: sin tirones al aparecer)
+  PAX.boardSlots.forEach((s,i)=>PAX.walkers.push(_paxWalker(s,i)));
+}
+function _paxPlace(s){
+  const p=s.proto;
+  if(s.hidden){ p.body.setMatrixAt(s.i,_paxZero); p.head.setMatrixAt(s.i,_paxZero); return; }
+  p.body.setMatrixAt(s.i,_paxM.makeTranslation(s.x,0,s.z));
+  _paxHeadMatrix(s,0);
+}
+function _paxHeadMatrix(s,t){
+  const h=s.head, ph=h.ph, a=calmMode?0.5:1;
+  let yaw=h.yaw, pitch=h.pitch, roll=h.roll;
+  if(h.type==='read'){ pitch+=0.03*Math.sin(t*0.5+ph)*a; yaw+=0.05*Math.sin(t*0.19+ph)*a; }
+  else if(h.type==='sleep'){ pitch+=0.05*(0.5+0.5*Math.sin(t*0.33+ph))*a; roll+=0.02*Math.sin(t*0.15+ph)*a; }
+  else if(h.type==='window'){ const w=_paxSmooth(Math.max(0,Math.sin(t*0.085+ph))); yaw+=h.dir*0.75*w; pitch+=0.02*Math.sin(t*0.3+ph)*a; }
+  else if(h.type==='chat'){ const w=_paxSmooth(Math.max(0,Math.sin(t*0.12+ph))); yaw+=h.dir*0.42*w; pitch+=0.03*w*Math.sin(t*0.9+ph)*a; }
+  else { yaw+=0.07*Math.sin(t*0.11+ph)*a; pitch+=0.025*Math.sin(t*0.27+ph*1.7)*a; }
+  _paxE.set(pitch,yaw,roll,'YXZ'); _paxQ.setFromEuler(_paxE);
+  const pv=s.proto.pivot; _paxP.set(s.x+pv.x,pv.y,s.z+pv.z);
+  s.proto.head.setMatrixAt(s.i,_paxM.compose(_paxP,_paxQ,_paxOne));
+}
+
+// ── Embarque: manga → puerta → pasillo → asiento ──
+function _paxWalker(s,i){
+  const o=s.proto.opts, g=buildCharacter({...o});
+  _paxDress(g,o);
+  const kind=i%3;   // 0: valija con rueditas · 1: mochila · 2: sólo el bolso
+  if(kind===0){
+    const bag=new THREE.Group(), col=[0x2f4a5e,0x7a3b3b,0x3b3a3a,0x8a8f96][i%4];
+    const body=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.5,0.22),mkStd(col,0.5,0.05)); body.position.y=0.31; bag.add(body);
+    [-0.12,0.12].forEach(x=>{ const w=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.03,8),mkStd(0x111111,0.5,0)); w.rotation.z=Math.PI/2; w.position.set(x,0.03,-0.08); bag.add(w); });
+    const hd=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.42,0.02),mkStd(0x9aa0a6,0.3,0.6)); hd.position.set(0,0.75,-0.08); bag.add(hd);
+    bag.position.set(-0.36,0,-0.42); bag.rotation.x=0.42; g.add(bag);
+    g.children.forEach(c=>{ if(c.userData.isArm&&c.userData.side<0){ c.userData.isArm=false; c.rotation.x=0.3; c.rotation.z=-0.08; } });   // la mano derecha tira de la valija
+  } else if(kind===1){
+    const col=[0x3d4f63,0x6b5544,0x2f5b52][i%3];
+    const bp=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.42,0.16),mkStd(col,0.8,0)); bp.position.set(0,1.18,-0.22); g.add(bp);
+  }
+  g.scale.set(PAX_SCALE.adult[0],PAX_SCALE.adult[1],PAX_SCALE.adult[2]);
+  g.visible=false; scene.add(g);
+  const P=[[0,-22.3],[0,-24.6],[-4.3,-24.6],[-4.3,-33.6],[-2.72,-33.6],[-1.3,-33.6],[-0.15,-34.3],[0,-35.0],[0,s.z+0.42]];
+  return { g, s, path:P.map(([x,z])=>new THREE.Vector2(x,z)), seg:0, ph:0, state:'idle', t:0, active:false };
+}
+function _paxFinish(w){
+  if(w.state==='seated') return;
+  w.state='seated'; w.active=false; w.g.visible=false;
+  w.s.hidden=false; _paxPlace(w.s);
+  w.s.proto.body.instanceMatrix.needsUpdate=true; w.s.proto.head.instanceMatrix.needsUpdate=true;
+}
+// Al empezar el vuelo (o si ya cruzaste la puerta): todos en su asiento
+function _paxSeatAll(){
+  PAX.closed=true;
+  PAX.walkers.forEach(w=>_paxFinish(w));
+}
+function _paxUpdateBoarding(delta){
+  if(!PAX.walkers.length) return;
+  const cam=camera.position;
+  if(!PAX.closed){
+    const zid=(ZONE_DATA[currentZoneIndex]||{}).id;
+    if(_flight){ _paxSeatAll(); return; }
+    if(!PAX.started&&(zid==='lounge'||zid==='boarding')&&cam.z>GATE.z) PAX.started=true;
+    if(cam.z<GATE.z-0.6){
+      // Ya pasaste la puerta A7: los que no llegaron a salir ya están a bordo
+      PAX.closed=true;
+      PAX.walkers.forEach(w=>{ if(w.state==='idle') _paxFinish(w); });
+    } else if(PAX.started&&PAX.spawned<PAX.walkers.length&&!isPaused){
+      PAX.spawnT-=delta;
+      const walking=PAX.walkers.filter(w=>w.active).length;
+      if(PAX.spawnT<=0&&walking<3){
+        const w=PAX.walkers[PAX.spawned++]; w.state='walk'; w.active=true; w.seg=0;
+        w.g.position.set(w.path[0].x,0.09,w.path[0].y); w.g.rotation.y=Math.PI; w.g.visible=true;
+        PAX.spawnT=calmMode?9:6.5;
+      }
+    }
+  }
+  if(isPaused) return;
+  PAX.walkers.forEach(w=>{ if(w.active) _paxStep(w,delta); });
+}
+function _paxStep(w,delta){
+  const g=w.g, cam=camera.position, s=w.s;
+  if(w.state==='walk'){
+    const tgt=w.path[w.seg+1];
+    const dx=tgt.x-g.position.x, dz=tgt.y-g.position.z, d=Math.hypot(dx,dz);
+    const hx=dx/(d||1), hz=dz/(d||1);
+    // Si venís atrás, apura el paso; si estás adelante en el camino, espera
+    const px=cam.x-g.position.x, pz=cam.z-g.position.z, along=px*hx+pz*hz, lat=Math.abs(px*hz-pz*hx), pd=Math.hypot(px,pz);
+    let spd=calmMode?0.85:1.05;
+    if(along<0&&pd<2.6) spd=1.9;
+    if(along>0&&along<1.3&&lat<0.7) spd=0;
+    const step=Math.min(d,spd*delta);
+    g.position.x+=hx*step; g.position.z+=hz*step;
+    g.position.y=g.position.z<-34.2?CABIN.floorY:0.09;   // piso de la manga / de la cabina
+    if(d>0.02) g.rotation.y=_lerpAngle(g.rotation.y,Math.atan2(hx,hz),Math.min(1,delta*6));
+    if(step>0){ w.ph+=step*4.2; _walkPose(g,w.ph,1); } else _relaxPose(g,0.85);
+    if(d-step<0.02){ w.seg++; if(w.seg>=w.path.length-1){ w.state='turn'; w.t=0; } }
+  } else if(w.state==='turn'){        // gira hacia su fila
+    w.t+=delta; _relaxPose(g,0.8);
+    g.rotation.y=_lerpAngle(g.rotation.y,s.sd*Math.PI/2,Math.min(1,delta*5));
+    if(w.t>0.6){ w.state='enter'; w.t=0; w.x0=g.position.x; }
+  } else if(w.state==='enter'){       // entra a la fila y se sienta
+    w.t+=delta; const k=Math.min(1,w.t/1.1);
+    g.position.x=w.x0+(s.x-w.x0)*_paxSmooth(k)*0.85;
+    g.position.z=s.z+0.42-0.3*_paxSmooth(k);
+    if(k<0.6){ w.ph+=delta*4; _walkPose(g,w.ph,0.6); } else { g.rotation.y=_lerpAngle(g.rotation.y,0,Math.min(1,delta*6)); g.position.y=CABIN.floorY-0.25*_paxSmooth((k-0.6)/0.4); }
+    if(k>=1) _paxFinish(w);
+  }
+}
+// No se atraviesa a quien camina por la manga o el pasillo
+function _paxCollide(pos){
+  if(_flight||_autoWalk) return;
+  for(const w of PAX.walkers){
+    if(!w.active||w.state==='seated') continue;
+    const dx=pos.x-w.g.position.x, dz=pos.z-w.g.position.z, d=Math.hypot(dx,dz)||0.001, R=0.42;
+    if(d<R){ pos.x=w.g.position.x+dx/d*R; pos.z=w.g.position.z+dz/d*R; }
+  }
+}
+function updateCabinPassengers(delta,t){
+  if(!PAX.group) return;
+  _paxUpdateBoarding(delta);
+  const near=camera.position.z<-19;
+  PAX.group.visible=near;
+  if(!near) return;
+  const dirty=new Set();
+  for(const s of PAX.slots){ if(s.hidden) continue; _paxHeadMatrix(s,t); dirty.add(s.proto); }
+  dirty.forEach(p=>{ p.head.instanceMatrix.needsUpdate=true; });
+}
+
 // ── Secuenciador: reproduce clips, esperas y acciones en orden ──
 function _runCabinSeq(items){
   _cabinSeq={items,i:0,state:'idle',wait:0};
@@ -8112,6 +8460,7 @@ function cabinBoardingWelcome(){
 // ── Inicio del vuelo ──
 function startFlight(){
   if(_flight||!_seat14C) return;
+  _paxSeatAll();   // FASE 138: durante el vuelo, todos sentados
   stopSpeech(); releaseMovementKeys();
   _autoWalk=null;
   // Asomado apenas al pasillo: así se ve adelante (y a la azafata) por sobre el respaldo
@@ -11026,13 +11375,15 @@ function animate(){
     else { pos.x=Math.max(inWC?RESTROOM.x0+0.75:-16,Math.min(16,pos.x)); pos.z=Math.max(-60.6,Math.min(54,pos.z)); pos.y=PLAYER_HEIGHT; } // -60.6: fondo de la cabina (a Madrid se llega volando)
     if(pos.z>=ARR.regionZ&&!_flight&&!_autoWalk&&!_deplaning) _clampAirside(pos,_px,_pz);   // FASE 70
     collidePlayerNPCs(pos,delta);   // FASE 94: no traspasar a las personas
+    _paxCollide(pos);               // FASE 138: ni a quienes embarcan
     if(_flight) updateFlight(delta,t); // FASE 46: sentado en el 14C
     checkZones();
   }
 
     // Fase 9: parametrizar NPCs para calmMode - reduccion de velocidad y actividad
   updateNPCs(delta * (_care.open ? 0.08 : (calmMode ? 0.2 : 1.0)));
-  updateGlbNPCs(delta);   // FASE 86   // FASE 79: casi quietos durante la pausa // calm=0.2x, normal=1x (mas lento que antes)
+  updateGlbNPCs(delta);   // FASE 86
+  updateCabinPassengers(delta,t);   // FASE 138   // FASE 79: casi quietos durante la pausa // calm=0.2x, normal=1x (mas lento que antes)
 
   // Ciclo sutil de luz ambiental -- simula variación de iluminación del aeropuerto
   // Período ~52 s, amplitud ±0.03 → imperceptible pero da vida al espacio
